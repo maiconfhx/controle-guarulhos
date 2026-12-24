@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Controle Guarulhos</title>
+<meta name="claude:search" content="Jogo de controle de tráfego aéreo no aeroporto de Guarulhos (SBGR/GRU) para navegador e celular. O jogador assume Solo, Torre, Solo e Torre juntos, Aproximação ou tudo, com os voos do painel público do aeroporto. Mapa do aeroporto visto de cima, com dia e noite, radar da terminal e fitas de voo azuis e amarelas. Simulador ATC, air traffic control game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#12333a;--bg2:#0c252b;--line:#2b545c;--ink:#f1f5ef;--dim:#a9c3c2;--sign:#ffd400;--dep:#cfe6f5;--arr:#f8e7a6;--pap:#17211f;--bad:#ff6b57;--ui:"Barlow Semi Condensed","Arial Narrow",sans-serif;--num:B612,Verdana,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg2);color:var(--ink);font:500 16px/1.35 var(--ui);overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:6px;background:#24505a;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:hover{background:#2f6470}button:focus-visible,input:focus-visible{outline:3px solid var(--sign);outline-offset:1px}
+button[aria-pressed=true],button.main{background:var(--sign);color:#14130a;font-weight:700}
+button.warn{background:#7c2f28}
+#app{height:100%;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 372px;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+header{grid-column:1/-1;display:flex;align-items:center;gap:6px 14px;padding:6px 12px;background:var(--bg);flex-wrap:wrap}
+header b{font:700 22px/1 var(--num)}header .atis{color:var(--dim);font-size:15px}header .sp{flex:1}
+header button{padding:0 11px;min-width:44px}
+#score{font:700 18px/1 var(--num)}
+#stage{position:relative;overflow:hidden;background:#6f8a5b;touch-action:none}
+#stage canvas{display:block;touch-action:none}#map{position:absolute;inset:0;width:100%;height:100%}
+#inset{position:absolute;left:12px;bottom:12px;width:236px;height:168px;border:2px solid var(--bg);border-radius:8px;cursor:pointer}
+#tools{position:absolute;right:10px;top:10px;display:grid;gap:6px}#tools button{background:#12333ae0;width:48px;padding:0;font-size:20px}#tools #view{width:auto;padding:0 12px;font-size:16px}
+#tools div{display:grid;gap:6px;justify-content:end}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:grid;gap:6px;pointer-events:none;width:min(520px,calc(100% - 140px))}
+#toast p{margin:0;background:#12333ae8;padding:7px 12px;border-radius:6px;font-size:15px}#toast .w{background:#8c2f25}#toast .g{color:#c9f2a5}
+#mode{position:absolute;left:12px;right:12px;bottom:12px;background:var(--sign);color:#14130a;padding:10px 12px;border-radius:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:2}#mode span{flex:1 1 180px;font-weight:600}#mode button{background:#14130a;color:#fff}.m #inset{visibility:hidden}
+aside{background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+nav{display:none}
+#cmd{padding:10px 12px;scrollbar-width:thin;background:var(--bg2);flex:none;max-height:58%;overflow:auto}
+#cmd h2{margin:0;font:700 21px/1.15 var(--num)}#cmd p{margin:2px 0 8px;color:var(--dim);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}.row>small{flex:0 0 100%;font-size:14px;color:var(--dim)}.row button{flex:1 1 auto}.row.k button{padding:0 6px;min-width:46px;flex:1 1 46px;font-family:var(--num);font-size:14px}
+#strips{scrollbar-width:thin;flex:1;overflow:auto;padding:8px 10px;-webkit-overflow-scrolling:touch}
+#strips h3{margin:8px 2px 5px;font-size:15px;color:var(--dim);font-weight:600}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;margin-bottom:5px;border-radius:4px;overflow:hidden;color:var(--pap);background:var(--dep)}
+.st.A{background:var(--arr)}.st.sel{outline:3px solid #fff}.st.cf{outline:3px solid var(--bad)}
+.st>.i{all:unset;cursor:pointer;display:grid;grid-template-columns:1fr auto;padding:6px 10px;gap:0 8px;min-height:46px;box-sizing:border-box}
+.st>.i:focus-visible{outline:3px solid #000;outline-offset:-3px}
+.st b{font:700 16px/1.25 var(--num);white-space:nowrap}.st i{font-style:normal;font-size:14px;line-height:1.3;color:#3a4946}.st i.r{text-align:right}.st i.n{color:#8a1f0f;font-weight:700}
+.st>button.q{border-radius:0;background:#17211f;color:#fff;font-weight:700;min-width:92px;padding:0 10px}.st>button.q:hover{background:#000}
+#radio{flex:0 0 158px;overflow:auto;padding:8px 12px;background:var(--bg2);font-size:15px;border-top:1px solid var(--line)}
+#radio p{margin:0 0 4px}#radio p.c{color:#ffe98a}#radio p.w{color:#ff9d8d}
+#start,#end,#help{position:fixed;inset:0;z-index:5;overflow:auto;-webkit-overflow-scrolling:touch}
+#start{pointer-events:none}
+.card{pointer-events:auto;background:var(--bg);width:min(560px,100%);min-height:100%;padding:26px max(24px,env(safe-area-inset-right,0px)) 26px max(24px,env(safe-area-inset-left,0px))}
+.card h1{font:700 44px/1.02 var(--ui);margin:0 0 6px}.card h1+p{margin:0 0 18px;color:var(--dim);font-size:17px}
+.card h2{font-size:18px;margin:16px 0 7px}.pos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.pos button{text-align:left;padding:9px 12px;line-height:1.2}.pos small{display:block;font-size:14px;font-weight:500;opacity:.85}
+.pos button:nth-child(5){grid-column:1/-1}
+#hist{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;height:104px;align-items:end}
+#hist button{all:unset;cursor:pointer;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:center;font:400 11px/1.5 var(--num)}
+#hist button:focus-visible{outline:2px solid var(--sign)}#hist i{display:block;background:#4d8792}#hist button:hover i{background:#79b3bd}#hist button[aria-pressed=true]{background:none;color:var(--sign)}#hist button[aria-pressed=true] i{background:var(--sign)}
+.go{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}.go button{flex:1 1 150px;min-height:54px;font-size:19px}
+.src{font-size:14px;color:var(--dim);margin:18px 0 0}.src a{color:inherit}
+#end,#help{background:#0c252be0;display:grid;place-items:center;padding:16px}#end .card,#help .card{min-height:0;border-radius:10px;max-height:100%;overflow:auto}
+#end dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}#end dt{color:var(--dim);font-size:14px}#end dd{margin:0;font:700 26px/1.1 var(--num)}
+#help li{margin-bottom:7px}#help ul{padding-left:20px;margin:0}
+[hidden]{display:none!important}
+@media(max-width:860px){
+ #app{grid-template:auto minmax(0,1fr) minmax(250px,44%)/minmax(0,1fr)}header{padding:4px 8px;gap:4px 8px}header b{font-size:18px}header .atis{order:9;flex:0 0 100%;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header button{padding:0 9px;min-width:42px}
+ nav{display:grid;grid-template-columns:repeat(3,1fr);flex:none}nav button{border-radius:0;background:var(--bg2)}
+ #cmd,#radio,#strips{display:none;flex:1;max-height:none}aside[data-t=cmd] #cmd,aside[data-t=strips] #strips,aside[data-t=radio] #radio{display:block}
+ #mode{left:6px;right:6px;bottom:6px;padding:6px 8px}#mode span{flex:1 1 100%;font-size:14px;line-height:1.2}#mode button{flex:1}
+ #inset{width:128px;height:96px;left:8px;bottom:8px}#toast{left:8px;transform:none;top:8px;width:calc(100% - 90px)}#toast p{font-size:14px;padding:5px 9px}
+ .card{padding:18px 16px}#start .card{margin-top:24vh}.card h1{font-size:36px}#hist button{font-size:0}#hist button:nth-child(3n+1){font-size:11px}
+}
+@media(max-width:860px) and (orientation:landscape){#app{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 300px}header .atis{display:none}#start .card{margin-top:0}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <b id="clock">00:00</b><span class="atis" id="atis"></span><span class="sp"></span><span id="score" title="Pontos">0</span>
+    <button id="pause" aria-label="Pausar">❚❚</button><button id="speed" aria-label="Velocidade do tempo">1×</button><button id="snd" aria-label="Voz e avisos sonoros" aria-pressed="false">Som</button><button id="menu" aria-label="Ajuda e encerrar turno">Menu</button>
+  </header>
+  <div id="stage">
+    <canvas id="map" aria-label="Mapa de controle"></canvas>
+    <canvas id="inset" aria-label="Trocar de tela"></canvas>
+    <div id="toast" aria-live="polite"></div>
+    <div id="tools"><button id="view">Radar</button><div><button id="zin" aria-label="Aproximar">+</button><button id="zout" aria-label="Afastar">−</button><button id="fit" aria-label="Enquadrar">⛶</button></div></div>
+    <div id="mode" hidden><span></span><button data-m="ok">Confirmar</button><button data-m="no">Cancelar</button></div>
+  </div>
+  <aside data-t="strips">
+    <nav><button data-tab="strips">Fitas</button><button data-tab="cmd">Comando</button><button data-tab="radio">Rádio</button></nav>
+    <section id="cmd" aria-label="Comandos da aeronave"></section>
+    <section id="strips" aria-label="Fitas de voo"></section>
+    <section id="radio" aria-label="Fonia"></section>
+  </aside>
+</div>
+
+<div id="start"><div class="card">
+  <h1>Controle Guarulhos</h1><p>Assuma a frequência em SBGR com os voos do painel do aeroporto.</p>
+  <h2>Posição</h2><div class="pos" id="pos"></div>
+  <h2>Hora de entrada <span id="hlab"></span></h2><div id="hist"></div>
+  <h2>Pista em uso</h2><div class="row" id="cfg"></div>
+  <h2>Movimento e duração</h2><div class="row" id="dens"></div><div class="row" id="len"></div>
+  <div class="go"><button class="main" id="play">Assumir posição</button><button id="cont" hidden>Continuar turno</button><button id="how">Como jogar</button></div>
+  <p class="src">Só para simulação, nunca para navegação real. Voos: painel público do GRU Airport, 23/12/2026. Tipo de aeronave, portão e setor de saída são estimados. Mapa © colaboradores do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL).</p>
+</div></div>
+
+<div id="help" hidden><div class="card">
+  <h1>Como jogar</h1><p>As fitas azuis são saídas, as amarelas são chegadas. O botão preto da fita é a próxima instrução.</p>
+  <ul>
+    <li><b>Solo.</b> Libere o pushback, depois o táxi. O jogo sugere a rota; em “Ajustar rota” toque nas taxiways por onde quer passar. Use “Dar passagem” e “Manter posição” para evitar dois aviões de frente.</li>
+    <li><b>Torre.</b> Pousos na 10R e decolagens na 10L (ou 28L e 28R). Quem pousa precisa cruzar a pista de decolagem. Autorize o pouso antes de 0,5 NM, ou o piloto arremete.</li>
+    <li><b>Esteira.</b> Espere 1 minuto entre médios e 2 depois de um pesado (H). O botão mostra a contagem.</li>
+    <li><b>Aproximação.</b> Mantenha 3 NM ou 1.000 pés. Use “Descer via STAR”, vetores, velocidade e a autorização do ILS. No radar, arraste a partir do avião para dar proa. Com o localizador captado, mande para a Torre.</li>
+    <li><b>Saídas no radar</b> param em 7.000 pés até você autorizar a subida.</li>
+  </ul>
+  <p class="src">Atalhos: espaço pausa, T troca de tela, + e − dão zoom, Esc cancela.</p>
+  <div class="go"><button class="main" id="hclose">Voltar</button><button class="warn" id="quit" hidden>Encerrar turno</button></div>
+</div></div>
+<div id="end" hidden><div class="card" id="endc"></div></div>
+
+<script src="data.js"></script>
+<script src="sim.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

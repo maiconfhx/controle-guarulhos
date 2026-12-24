@@ -1,0 +1,4 @@
+// confere se toda posicao tem rota ate cada ponto de espera e se pontos de passagem funcionam
+const fs=require('fs'),R=__dirname+'/..';const m={exports:{}};new Function('module',fs.readFileSync(R+'/data.js','utf8')+fs.readFileSync(R+'/sim.js','utf8')+';Object.assign(module.exports,{planPush,mkAc,parkAt});')(m);const X=m.exports;
+let bad=[],n=0;for(const cfg of ['10','28']){X.newShift({pos:{},cfg,time:4*3600,dens:.5,len:0});const S=X.S,dep=X.CFG[cfg].dep;S.ac=[];for(const st in X.STAND)for(const hp in X.HP[dep]){const a=X.mkAc({k:'D',c:'Curitiba',al:'GLO',num:'1',term:'2',T:0});a.rw=dep;a.hp=hp;X.parkAt(a,st);S.ac=[a];X.planPush(a);a.st='reqpush';X.cmd(a.id,'push');for(let i=0;i<900&&a.st==='push';i++)X.step(.5);n++;if(a.st!=='reqtaxi'||!X.planTaxi(a))bad.push(cfg+' '+st+' '+hp+' '+a.st);}}
+console.log('rotas testadas',n,'falhas',bad.length,bad.slice(0,12));

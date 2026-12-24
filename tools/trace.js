@@ -1,0 +1,4 @@
+const fs=require('fs'),R=__dirname+'/..';const m={exports:{}};new Function('module','console',fs.readFileSync(R+'/data.js','utf8')+fs.readFileSync(R+'/sim.js','utf8'))(m,console);const X=m.exports;
+const bad=[];for(const [r,n] of X.D.stands)for(const w of ['10R','28L'])if(!X.route(X.EXITS[w][0][0],X.RW[w].crs,n,{cross:['10L','10R']}))bad.push(r+w);console.log('sem chegada',bad);
+const cfg=process.argv[2]||'10';X.newShift({pos:{},cfg,time:9*3600,dens:1,len:0});let id=0;
+for(let i=0;i<2400;i++){X.step(.5);const S=X.S,a=S.ac.find(a=>id?a.id==id:(a.k=='A'&&a.st=='air'));if(!a){if(id)break;continue}id=a.id;if(i%50==0)console.log(X.clock(S.t),a.cs,a.ty,a.st,a.nav&&a.nav.m,'d',X.rwDist(a,a.rw).map(z=>z.toFixed(2)).join('/'),'h',a.h.toFixed(0),'alt',a.alt.toFixed(0),'ias',(a.st=='air'?a.ias:a.v).toFixed(0),a.ils&&JSON.stringify(a.ils),a.cl?'CL':'',a.exit?a.exit[1]:'',a.atHold||'',a.ctl)}
