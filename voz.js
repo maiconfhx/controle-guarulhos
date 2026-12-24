@@ -41,6 +41,8 @@ const VOZ = (() => {
     return out.map((x, i) => /^(prova|proua|broa|croa|coroa|popa|proas)$/.test(x) && /^\d/.test(out[i + 1] || '') ? 'proa' : x);
   }
 
+  const dentro = (v, u) => { let i = 0; for (const c of u) if (c === v[i]) i++; return i === v.length; };
+
   /* quem foi chamado */
   const PAR = /^(proa|prova|rumo|nivel|fl|altitude|velocidade|pista|para|ate|ils|vento|gr|mantenha|posicao|direto|reduza|aumente|suba|desca|graus|torre|qnh)$/;
   function chamada(w, fora) {
@@ -50,10 +52,11 @@ const VOZ = (() => {
       const fraco = PARECE[a.al] || []; for (const n of [...nomes(a.al), ...fraco]) {
         const p = n.split(' '); for (let i = 0; i + p.length <= w.length; i++) if (p.every((x, k) => w[i + k] === x)) {
           const j = i + p.length, v = w[j]; if (!/^\d+$/.test(v || '')) { if (!fraco.includes(n)) best.push([5 + base, a, i, p.length, 1]); continue; } if (!fraco.includes(n)) falou = falou || `${n} ${v}`; const u = String(a.num);
-          const q = v === u ? 20 : +v === +u ? 19 : v.length > 1 && u.length > v.length && u.endsWith(v) ? 11 : u.length > 2 && lev(v, u) === 1 ? 9 : 0; if (q) best.push([q + base, a, i, p.length + 1]);
+          const q = v === u ? 20 : +v === +u ? 19 : v.length > 1 && u.length > v.length && u.endsWith(v) ? 11 : u.length > 2 && lev(v, u) === 1 ? 9 : v.length > 1 && u.length - v.length === 2 && u[0] === v[0] && dentro(v, u) ? 7 : 0; if (q) best.push([q + base, a, i, p.length + 1]);
         }
       }
-      w.forEach((v, i) => { if (v === String(a.num) && v.length > 1 && !PAR.test(w[i - 1] || '')) best.push([10 + base, a, i, 1]); });
+      w.forEach((v, i) => { if (v === String(a.num) && v.length > 1 && !PAR.test(w[i - 1] || '')) best.push([10 + base, a, i, 1]); 
+        else if (i === 0 && /^\d{3,}$/.test(v)) { const u = String(a.num), q = u.length > v.length && u.endsWith(v) ? 8 : lev(v, u) === 1 ? 6 : 0; if (q) best.push([q + base, a, i, 1]); } }); // sem a companhia, no começo da frase
     }
     best.sort((a, b) => b[0] - a[0]); const b = best[0]; if (!b || b[4] && falou) return falou ? { erro: `Não achei ${falou.toUpperCase()} na frequência.` } : {};
     const c = best.find(x => x[1] !== b[1] && x[0] === b[0]); if (c) return b[4] ? { erro: 'Mais de um avião com esse nome. Diga também o número.' } : { erro: `Pode ser ${b[1].cs} ou ${c[1].cs}. Repita a chamada.` };
@@ -91,7 +94,7 @@ const VOZ = (() => {
     pega(/ (reassum\w*|retom\w*|volt\w*)( a| para a| para)?( sua)?( navegacao| rota| star| chegada| saida)?( propria| normal)? /, m => add(m.index, 'resume')); pega(/ navegacao propria /, m => add(m.index, 'resume'));
     pega(/ (contat\w*|cham\w*|transfer\w*|fale|frequencia)( com| a| para| na| da)*( torre)( guarulhos)?( em| na)?( \d+)*( decimal \d+)? /, m => add(m.index, 'tower'));
     pega(/ (ils|i l s|els|yls|eles|iles|ilse|ilhas|hls|localizador|aproximacao)(( ils| i l s| pista| para| a| da| na| y| z| w| n| yankee| whisky| november)*( (10|28)( (l|r|esquerda|direita|left|right))?)?) /, m => add(m.index, 'ils', { rw: pista(m[0]) || F.arr }));
-    pega(/ (?:(?:curva |curve |vire |gire )?(?:a |pela |para a )?(direita|esquerda) )?(?:na |para |voe |a )*(?:proa|prova|proua|rumo)(?: magnetica)?(?: de| para)? (\d{1,3})(?: graus)?(?: (?:a|pela) (direita|esquerda))? /, m => { const v = +m[2]; if (v > 360) return r.erro = `Proa ${v} não existe.`; const d = m[1] || m[3]; add(m.index, 'hdg', { v: v || 360, turn: d ? d === 'direita' ? 1 : -1 : undefined }); });
+    pega(/ (?:(?:curva |curve |vire |gire )?(?:a |pela |para a )?(direita|esquerda) )?(?:na |para |voe |a )*(?:proa|prova|proua|rumo)(?: magnetica)?(?: de| para)? (\d{1,3})(?: graus)?(?: (?:a|pela) (direita|esquerda))? /, m => { const v = +m[2]; if (/^0+$/.test(m[2]) && m[2].length < 3) return r.erro = 'Não entendi a proa. Diga os três algarismos.'; if (v > 360) return r.erro = `Proa ${v} não existe.`; const d = m[1] || m[3]; add(m.index, 'hdg', { v: v || 360, turn: d ? d === 'direita' ? 1 : -1 : undefined }); });
     pega(/ (?:curva|curve|vire|gire) (?:a |para a )?(direita|esquerda) (?:para |a )?(\d{2,3}) /, m => { if (+m[2] <= 360) add(m.index, 'hdg', { v: +m[2] || 360, turn: m[1] === 'direita' ? 1 : -1 }); });
     pega(/ velocidade (livre|a seu criterio|a criterio|normal|sem restricao) /, m => add(m.index, 'spd', { v: 0 }));
     const vel = m => { const v = +m[1]; if (v < 140 || v > 320) r.erro = `Velocidade ${v} fora do limite (140 a 320 nós).`; else add(m.index, 'spd', { v }); };
@@ -113,7 +116,37 @@ const VOZ = (() => {
     r.cmds = r.cmds.sort((x, y) => x[0] - y[0]).map(([, n, o]) => ({ n, o })); if (!r.cmds.length && !r.erro) r.erro = 'Não entendi a instrução.'; return r;
   }
   const nota = r => (r.erro ? 0 : 4) + (r.dito ? 3 : 0) + (r.certo ? 1 : 0) + Math.min(3, r.cmds.length) * 2;
+  /* ---------- gramática do reconhecedor embutido ----------
+     Ele só conhece as palavras do próprio modelo; as que faltam entram por um som parecido e voltam ao normal em traduz(). */
+  const SOM = [['a bianca', 'avianca'], ['es cai', 'sky'], ['rock esmalte', 'rocksmart'], ['espírito bird', 'speedbird'], ['cá ele eme', 'klm'], ['ar canadá', 'air canada'], ['aero méxico', 'aeromexico'], ['ar france', 'air france'], ['ar china', 'air china'], ['ar portugal', 'air portugal'], ['suíça', 'swiss'], ['emirados', 'emirates'], ['etíope', 'ethiopian'], ['royal marrocos', 'royal air maroc'], ['ara jato', 'arajet'], ['turco', 'turkish'], ['américa', 'american'], ['paraguai', 'paraguaya'], ['ita', 'itarrow'],
+    ['puxe beque', 'pushback'], ['puxa beque', 'pushback'], ['pus beque', 'pushback'], ['puxe baque', 'pushback'], ['puxa baque', 'pushback'], ['pus baque', 'pushback'], ['i ele esse', 'ils'], ['a remeta', 'arremeta'], ['arremeter', 'arremeta'], ['com tate', 'contate'], ['contacte', 'contate'], ['contacta', 'contate'], ['fox trote', 'foxtrot'], ['lume', 'lomen'], ['lo men', 'lomen'], ['san pa', 'sanpa'], ['a seta', 'aseta'], ['oro nu', 'oronu'], ['ni bru', 'nibru']];
+  const traduz = t => { t = ' ' + t.replace(/\[unk\]/g, ' ').replace(/\s+/g, ' ').trim() + ' '; for (const [a, b] of SOM) t = t.split(` ${a} `).join(` ${b} `); return t.trim(); };
+  const DIG = ['zero', 'uno', 'dois', 'três', 'quatro', 'cinco', 'meia', 'sete', 'oito', 'nove'], fala = n => [...String(n)].map(d => DIG[d]).join(' ');
+  const CHAMA = { TAM: ['tam', 'latam'], GLO: ['gol'], AZU: ['azul'], CMP: ['copa'], ARG: ['argentina'], BOV: ['boliviana'], DAL: ['delta'], UAL: ['united'], DLH: ['lufthansa'], IBE: ['iberia'], AEA: ['europa'], BAW: ['british'], QTR: ['qatar', 'catar'], THY: ['turquia'], LAN: ['lan chile'], LPE: ['lan peru'], ARE: ['lan colômbia'], SAA: ['springbok'] };
+  const NOAR = ['proa', 'curva', 'desça', 'suba', 'reduza', 'autorizado', 'reassuma', 'mantenha'], CHAO = ['autorizado', 'táxi', 'cruze a pista', 'prossiga o táxi', 'mantenha posição', 'alinhe e mantenha'];
+  function gramatica() {
+    const g = new Set(), voos = [], P = l => l.forEach(x => g.add(x)), dir = ['direita', 'esquerda'], pis = ['pista uno zero', 'pista dois oito', 'uno zero', 'dois oito'], cur = S.cfg === '10' || S.cfg === 10 ? 'uno zero' : 'dois oito';
+    for (const a of S.ac) {
+      if (a.st === 'in') continue; const n = String(a.num), num = [fala(n)]; if (n.length === 4) num.push(fala(n).replace('uno uno', 'onze'));
+      const nomesG = [...(CHAMA[a.al] || []), ...SOM.filter(([, b]) => nomes(a.al).includes(b)).map(([x]) => x)], freq = S.pos[a.ctl];
+      for (const x of nomesG) for (const y of num) { g.add(`${x} ${y}`); if (freq) voos.push(`${x} ${y}`); if (freq) for (const i of a.st === 'air' ? NOAR : CHAO) voos.push(`${x} ${y} ${i}`); }
+    }
+    for (const a of DIG) for (const b of DIG) g.add(`${a} ${b}`);
+    for (const p of pis) for (const d of dir) g.add(`${p} ${d}`);
+    for (let h = 10; h <= 360; h += 10) { const x = `proa ${fala(String(h).padStart(3, '0'))}`; voos.push(x); g.add(`direita ${x}`); g.add(`esquerda ${x}`); }
+    for (const v of [160, 170, 180, 190, 200, 210, 220, 230, 250, 290]) P([`velocidade ${fala(v)}`, `para ${fala(v)} nós`]);
+    P(['um dois três quatro', 'cinco seis sete', 'proa zero', 'proa uno', 'proa dois', 'proa três', 'nível uno', 'nível dois', 'nível zero', 'graus']);
+    for (const d of dir) P([`curva à ${d} proa`, `curva a ${d} proa`, `vire à ${d}`, `pela ${d}`]);
+    for (const x of ['quatro', 'cinco', 'seis', 'meia', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze']) P([`desça para ${x} mil pés`, `${x} mil pés`, `suba para ${x} mil pés`, `mantenha ${x} mil pés`]);
+    P(['desça para o nível', 'desça para nível', 'suba para o nível', 'suba para nível', 'desça e mantenha', 'suba e mantenha', 'mil e quinhentos pés', 'reduza para', 'reduza velocidade', 'reduza a velocidade para', 'aumente velocidade', 'aumente para', 'velocidade', 'velocidade livre', 'mantenha velocidade', 'zero nós', 'autorizado decolagem', 'autorizada decolagem', 'autorizado a decolar', 'livre decolagem', 'autorizado pouso', 'autorizado o pouso', 'livre pouso', 'alinhe e mantenha', 'alinhar e manter', `autorizado decolagem pista ${cur}`, `autorizado pouso pista ${cur}`, `alinhe e mantenha pista ${cur}`, 'cancele a decolagem', 'cancele decolagem', 'mantenha posição', 'mantenha a posição', 'cruze a pista', 'cruze pista', 'prossiga', 'prossiga o táxi', 'autorizado táxi', 'autorizado o táxi', 'táxi para', 'táxi via', 'táxi ao ponto de espera', 'táxi até o ponto de espera', 'ponto de espera', 'dê passagem ao', 'dê passagem para o',
+      'autorizado acionamento', 'e acionamento', 'arremeta', 'a remeta', 'arremeter', 'contato torre', 'contato com a torre', 'chame a torre', 'contacte a torre', 'com tate a torre', 'com tate torre', 'transferir para a torre', 'bom pouso', 'bom voo', 'bom dia', 'boa tarde', 'boa noite', 'autorizado aproximação', 'autorizada aproximação', 'autorizado i ele esse', 'autorizado aproximação i ele esse', 'i ele esse pista', 'aproximação pista', 'cancele a aproximação', 'cancele aproximação', 'reassuma a navegação', 'reassuma navegação', 'desça via chegada', 'desça via star', 'desça via estar', 'voe direto', 'direto para', 'direto golfe romeu', 'golfe romeu dois', 'golfe romeu zero', 'golfe romeu três', 'espere sobre', 'vento', 'nós', '[unk]']);
+    for (const b of ['puxe beque', 'puxa beque', 'pus beque', 'puxe baque', 'puxa baque', 'pus baque']) P([b, `autorizado ${b}`, `autorizado ${b} e acionamento`]);
+    for (const l of ['alfa', 'bravo', 'charlie', 'delta', 'eco', 'fox trote', 'golfe', 'golf', 'hotel', 'índia', 'julieta', 'quilo', 'lima', 'mike', 'novembro', 'oscar', 'papa', 'quebec', 'romeu', 'sierra', 'tango', 'uniforme', 'victor', 'uísque', 'ianque', 'zulu']) P([l, `via ${l}`, `ponto de espera ${l}`]);
+    const fix = new Set(S.ac.filter(a => a.st === 'air').flatMap(a => a.k === 'A' ? STARS[S.cfg][a.gate][1].map(z => z[0]).concat(APPR[CFG[S.cfg].arr].via.map(z => z[0])) : SIDS[S.cfg][a.gate][1])); for (const [x, y] of SOM) if (fix.has(y.toUpperCase())) P([`direto ${x}`, `direto para ${x}`]);
+    return [...g, ...voos, ...voos, ...voos];
+  }
+
   /* "cinco meia" às vezes chega como hora ou fração: 5:30, 5h30, 5 1/2 */
   const variantes = t => { const v = t.replace(/(\d)\s*(?::|h)\s*30\b/gi, '$1 6').replace(/(\d) 1\/2(?!\d)/g, '$1 6'); return v === t ? [t] : [t, v]; };
-  return { entende, limpa, rota, DIZ, melhor: (l, sel) => l.flatMap(variantes).map(t => entende(t, sel)).reduce((a, b) => nota(b) > nota(a) ? b : a) };
+  return { entende, limpa, gramatica, traduz, rota, DIZ, melhor: (l, sel) => l.flatMap(variantes).map(t => entende(t, sel)).reduce((a, b) => nota(b) > nota(a) ? b : a) };
 })();

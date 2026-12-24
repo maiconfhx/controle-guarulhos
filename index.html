@@ -120,17 +120,18 @@ nav{display:none}
     <li><b>Torre.</b> Pousos na 10R e decolagens na 10L (ou 28L e 28R). Quem pousa precisa cruzar a pista de decolagem. Autorize o pouso antes de 0,5 NM, ou o piloto arremete.</li>
     <li><b>Esteira.</b> Espere 1 minuto entre médios e 2 depois de um pesado (H). O botão mostra a contagem.</li>
     <li><b>Aproximação.</b> Mantenha 3 NM ou 1.000 pés. Use “Descer via STAR”, vetores, velocidade e a autorização do ILS. No radar, arraste a partir do avião para dar proa. “Reassumir navegação” devolve o avião à chegada ou saída. Autorize o ILS com uma proa que cruze o eixo da pista; quando ele alinhar, use “Transferir para a Torre”.</li>
-    <li><b>Voz.</b> Segure o botão “Falar” (ou a tecla V) e diga o voo e a instrução; no celular, toque para falar e toque de novo para enviar (no iPhone, a instrução também segue sozinha quando você para de falar). Números podem ser ditos um a um: “Gol uno uno cinco meia”. Se o microfone falhar, o botão de teclado abre um campo para ditar pelo microfone do teclado. Exemplos: “Gol 1234, curva à direita proa 030, desça para 6000 pés”, “TAM 8084, autorizado decolagem”, “Azul 2708, táxi ponto de espera golf via bravo, golf”. Sem dizer o voo, vale para o avião selecionado. O navegador pode enviar o áudio ao serviço de voz dele (Google, Apple ou Microsoft).</li>
+    <li><b>Voz.</b> Segure o botão “Falar” (ou a tecla V) e diga o voo e a instrução; no celular, toque para falar e toque de novo para enviar (no iPhone, a instrução também segue sozinha quando você para de falar). Números podem ser ditos um a um: “Gol uno uno cinco meia”. Se o microfone falhar, o botão de teclado abre um campo para ditar pelo microfone do teclado. Exemplos: “Gol 1234, curva à direita proa 030, desça para 6000 pés”, “TAM 8084, autorizado decolagem”, “Azul 2708, táxi ponto de espera golf via bravo, golf”. Sem dizer o voo, vale para o avião selecionado. No iPhone, o jogo usa um reconhecedor próprio: baixa 38 MB na primeira vez, mantém o microfone aberto durante o turno e não envia o áudio a ninguém. No computador, o navegador pode enviar o áudio ao serviço de voz dele (Google, Apple ou Microsoft).</li>
     <li><b>Saídas no radar</b> param em 7.000 pés até você autorizar a subida.</li>
   </ul>
-  <p class="src">Atalhos: espaço pausa, T troca de tela, V fala, + e − dão zoom, Esc cancela. Versão 5.</p>
+  <p class="src">Atalhos: espaço pausa, T troca de tela, V fala, + e − dão zoom, Esc cancela. Versão 6. Reconhecedor embutido: Vosk (Apache 2.0).</p>
   <div class="go"><button class="main" id="hclose">Voltar</button><button class="warn" id="quit" hidden>Encerrar turno</button></div>
 </div></div>
 <div id="end" hidden><div class="card" id="endc"></div></div>
 
-<script src="data.js?v=5"></script>
-<script src="sim.js?v=5"></script>
-<script src="voz.js?v=5"></script>
-<script src="ui.js?v=5"></script>
+<script src="data.js?v=6"></script>
+<script src="sim.js?v=6"></script>
+<script src="voz.js?v=6"></script>
+<script src="ouvido.js?v=6"></script>
+<script src="ui.js?v=6"></script>
 </body>
 </html>

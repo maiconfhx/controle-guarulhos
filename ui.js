@@ -257,13 +257,37 @@ const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform ===
 let conclui = null, turno = 0, ouviu = false, solto = -1e9; // turno: escuta atual; ouviu: o microfone já funcionou nesta visita; solto: quando foi liberado
 function ditado(abre) { $('dita').hidden = !abre; if (abre) { $('fala').hidden = true; $('ditado').value = ''; $('ditado').focus(); } else $('ditado').blur(); }
 function semVoz(t, s) { ditado(true); balao(t, s, 1); }
-const ERROS = { 'not-allowed': ['O microfone está bloqueado.', IOS ? 'Permita em Ajustes, Apps, Safari, Microfone. Enquanto isso, use o campo acima.' : 'Permita o microfone no cadeado ao lado do endereço. Na versão do Claude ele pode não funcionar: use o link do site.'], 'service-not-allowed': ['O reconhecimento de voz não está disponível aqui.', IOS ? 'Abra o site no Safari, não pelo ícone da tela de início, e ative a Siri e o Ditado nos Ajustes. Enquanto isso, use o campo acima.' : 'Abra o jogo no Chrome ou no Edge.'], 'audio-capture': ['O microfone não respondeu.', 'Feche outros apps que usam o microfone e tente de novo.'], network: ['Sem conexão com o serviço de voz.', 'Confira a internet e tente de novo.'] };
+const ERROS = { 'not-allowed': ['O microfone está bloqueado.', IOS ? 'No Safari, toque no botão à esquerda do endereço, Ajustes do Site, Microfone, Permitir. Enquanto isso, use o campo acima.' : 'Permita o microfone no cadeado ao lado do endereço. Na versão do Claude ele pode não funcionar: use o link do site.'], 'service-not-allowed': ['O reconhecimento de voz não está disponível aqui.', IOS ? 'Abra o site no Safari, não pelo ícone da tela de início, e ative a Siri e o Ditado nos Ajustes. Enquanto isso, use o campo acima.' : 'Abra o jogo no Chrome ou no Edge.'], 'audio-capture': ['O microfone não respondeu.', 'Feche outros apps que usam o microfone e tente de novo.'], network: ['Sem conexão com o serviço de voz.', 'Confira a internet e tente de novo.'] };
 function junta(res) { // resultados → até 5 versões da frase inteira
   const f = []; for (const x of res) { const l = [...x].map(y => y.transcript.trim()).filter(Boolean); if (!l.length) continue; const u = f[f.length - 1]; if (u && u[0].length > 8 && l[0].startsWith(u[0])) f.pop(); f.push(l); } // alguns celulares repetem a frase desde o começo
   return f.length ? [0, 1, 2, 3, 4].map(i => f.map(l => l[i] || l[0]).join(' ')) : [];
 }
+let semOuvido = false, sessao = null;
+const rotulo = (t, on) => { $('mic').setAttribute('aria-pressed', on); $('mic').lastChild.textContent = t; };
+async function escutaPropria(refez = 0) { // reconhecedor embutido: iPhone e navegadores sem voz
+  const meu = ++turno, vale = () => meu === turno && ouve && playing; let espera = 0, passo = 0, limite = 0, ultimaParcial = '';
+  const para = () => { if (meu === turno) turno++; clearInterval(passo); clearTimeout(espera); clearTimeout(limite); ouve = false; conclui = null; sessao = null; solto = performance.now(); rotulo('Falar', false); };
+  ditado(false); ouve = true; rotulo('Preparando', true); conclui = () => { const s = sessao; if (s) s.termina(); else if (meu === turno) { para(); $('fala').hidden = true; } };
+  try { const f = window.speechSynthesis; if (f && (f.speaking || f.pending)) f.cancel(); } catch { /* sem voz */ }
+  const mic = OUVIDO.abre(); mic.catch(() => {}); const t0 = performance.now(), nova = !OUVIDO.pronto;
+  const conta = () => { if (!vale()) { clearInterval(passo); return; } balao(`Preparando o reconhecedor de voz… ${Math.round((performance.now() - t0) / 1000)} s`, 'Só na primeira vez ele baixa 38 MB. Permita o microfone, se for pedido. Pode continuar jogando.'); };
+  if (nova) { conta(); passo = setInterval(conta, 1000); }
+  try { await mic; } catch (e) { if (meu !== turno) return; para(); return playing && semVoz(...(e && e.name === 'NotAllowedError' ? ERROS['not-allowed'] : ['Não consegui abrir o microfone.', `Use o campo acima. Código: ${e && (e.name + ' ' + e.message)}`])); }
+  try { await OUVIDO.carrega(); } catch (e) { if (meu !== turno) return; para(); semOuvido = true; OUVIDO.fecha(); return playing && semVoz('O reconhecedor de voz não carregou.', `${Rec ? 'Toque em “Falar” para tentar o do navegador, ou use' : 'Use'} o campo acima. Código: ${e && e.message}`); }
+  clearInterval(passo); if (meu === turno && !playing) return para(); if (!vale()) return;
+  try {
+    sessao = OUVIDO.ouve(VOZ.gramatica(), {
+      parcial: t => { if (!vale()) return; if (t !== ultimaParcial) { ultimaParcial = t; clearTimeout(espera); } balao(VOZ.traduz(t) || 'Ouvindo…'); },
+      trecho: t => { if (!vale()) return; ultimaParcial = t; const x = VOZ.traduz(t); balao(x || 'Ouvindo…'); clearTimeout(espera); if (x && !VOZ.melhor([x], sel).erro) espera = setTimeout(() => sessao && sessao.termina(), 900); }, // completa: dá uma folga para emendar outra instrução
+      fim: t => { if (meu !== turno) return; const x = VOZ.traduz(t); para(); if (!playing) return; if (x) cumpre([x]); else balao('Não ouvi nada.', exemplo(), 1); },
+      mudo: () => { if (meu !== turno) return; para(); OUVIDO.fecha(); if (!playing) return; if (refez < 2) escutaPropria(refez + 1); else semVoz('O microfone parou de enviar som.', 'Recarregue a página ou use o campo acima. Código: mudo'); }
+    });
+  } catch (e) { para(); return semVoz('A voz falhou.', `Código: ${e && e.message}`); }
+  rotulo('Ouvindo', true); balao('Ouvindo…', exemplo()); limite = setTimeout(() => sessao && sessao.termina(), 20000);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (sessao) { sessao.larga(); sessao = null; turno++; ouve = false; conclui = null; rotulo('Falar', false); $('fala').hidden = true; } OUVIDO.fecha(); } });
 function escuta() {
-  if (ouve || !playing) return; if (!Rec) return semVoz('Este navegador não reconhece voz.', 'Use o campo acima ou abra o site no Safari ou no Chrome.');
+  if (ouve || !playing) return; if ((IOS || !Rec) && !semOuvido) { escutaPropria(); return; } if (!Rec) return semVoz('Este navegador não reconhece voz.', 'Use o campo acima ou abra o site no Safari ou no Chrome.');
   ditado(false); let antes = [], agora = [], parou = false, tenta = 0, espera = 0;
   const meu = ++turno, vale = () => meu === turno && ouve; let vezes = 0, vigia = 0; const passos = []; // passos: o que o navegador avisou, para explicar a falha
   const tudo = () => !agora.length ? antes : !antes.length ? agora : agora.map((x, i) => (antes[i] || antes[0]) + ' ' + x);
@@ -305,7 +329,7 @@ function escuta() {
   if (IOS) vigia = setTimeout(() => { if (!vale()) return; balao('Ainda não ouvi nada.', 'Permita o microfone, se for pedido, ou toque no botão de teclado.'); vigia = setTimeout(() => { if (vale()) fecha('service-not-allowed'); }, 15000); }, 8000);
 }
 const envia = () => { if (conclui) conclui(); };
-const teclado = () => { if (ouve) { const R = rec; turno++; solto = performance.now(); ouve = false; rec = conclui = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar'; try { R && R.abort(); } catch { /* já parou */ } } if (playing) ditado($('dita').hidden); }; $('ditax').onclick = () => ditado(false);
+const teclado = () => { if (ouve) { const R = rec; if (sessao) { sessao.larga(); sessao = null; } turno++; solto = performance.now(); ouve = false; rec = conclui = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar'; try { R && R.abort(); } catch { /* já parou */ } } if (playing) ditado($('dita').hidden); }; $('ditax').onclick = () => ditado(false);
 /* no iPhone o clique criado a partir do toque pode não chegar: age no próprio fim do toque e descarta o clique */
 function aoTocar(b, f) {
   const roda = () => { try { f(); } catch (e) { balao('O botão falhou.', `Código: ${e && e.message || e}`, 1); } };
@@ -349,7 +373,7 @@ function begin(state) {
 const setSpeed = v => { speed = v; $('speed').textContent = v + '×'; }, setPause = p => { paused = p; $('pause').textContent = p ? '▶' : '❚❚'; $('pause').setAttribute('aria-pressed', p); };
 $('speed').onclick = () => setSpeed({ 1: 2, 2: 4, 4: 8, 8: 1 }[speed]); $('pause').onclick = () => setPause(!paused);
 function finish() {
-  playing = false; if (rec) rec.abort(); save('cgru-turno', null); const s = S.st, bad = S.over !== 'fim' && S.over !== 'sair', mv = s.dep + s.arr, viol = s.loss + s.inc, sc = bad ? 0 : viol ? (viol > 2 ? 1 : 2) : mv < 8 ? 5 : s.ga > 1 || s.delay > 600 ? 3 : 4, T = ['Turno interrompido', 'Operação insegura', 'Precisa de supervisão', 'Bom turno', 'Turno impecável', 'Turno curto'][sc], neg = S.ev.filter(e => e.n <= -30).slice(-6);
+  playing = false; if (rec) rec.abort(); if (sessao) sessao.larga(); if (ouve && !rec) { sessao = null; turno++; ouve = false; conclui = null; rotulo('Falar', false); } $('fala').hidden = true; ditado(false); OUVIDO.fecha(); save('cgru-turno', null); const s = S.st, bad = S.over !== 'fim' && S.over !== 'sair', mv = s.dep + s.arr, viol = s.loss + s.inc, sc = bad ? 0 : viol ? (viol > 2 ? 1 : 2) : mv < 8 ? 5 : s.ga > 1 || s.delay > 600 ? 3 : 4, T = ['Turno interrompido', 'Operação insegura', 'Precisa de supervisão', 'Bom turno', 'Turno impecável', 'Turno curto'][sc], neg = S.ev.filter(e => e.n <= -30).slice(-6);
   $('endc').innerHTML = `<h1>${T}</h1><p>${bad ? esc(S.over) + ' ' : ''}${S.score} pontos em ${Math.round((S.t - S.t0) / 60)} minutos simulados.</p><dl>${[['Decolagens', s.dep], ['Pousos', s.arr], ['No portão', s.park], ['Arremetidas', s.ga], ['Perdas de separação', s.loss], ['Incursões em pista', s.inc]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${neg.length ? '<h2>O que custou pontos</h2>' + neg.map(e => `<p class="src" style="margin:0 0 4px">${clock(e.t)} ${esc(e.why)} (${e.n})</p>`).join('') : mv ? '<p>Nenhuma ocorrência de segurança.</p>' : ''}<div class="go"><button class="main" id="again">Novo turno</button></div>`;
   $('end').hidden = false; $('again').onclick = home;
 }
