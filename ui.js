@@ -192,7 +192,7 @@ aside.addEventListener('click', e => {
   if (c === '_early') { a.eobt = S.t; } else if (c === '_hp') a.hp = o.hp; else if (c === '_see') select(a.id, true);
   else if (c === '_via') { select(a.id, true); if (a.st === 'exit') a.lim = a.lim; mode = { k: 'via', id: a.id, via: [], nl: planTaxi(a) }; showMode(); }
   else if (c === '_give') { mode = { k: 'give', id: a.id }; showMode(); }
-  else cmd(a.id, c, o);
+  else { cmd(a.id, c, o); taught = true; }
   press = false; refresh();
 });
 function showMode() { const m = $('mode'); m.hidden = !mode; $('stage').classList.toggle('m', !!mode); if (!mode) return; m.firstElementChild.textContent = mode.k === 'via' ? (mode.nl ? `Rota: ${viaNames(mode.nl).join(', ')}. Toque nas taxiways para mudar.` : 'Sem rota por aí. Toque em outro ponto ou cancele.') : 'Toque no avião que deve passar primeiro.'; m.querySelector('[data-m=ok]').hidden = mode.k !== 'via' || !mode.nl; }
@@ -242,13 +242,24 @@ function feed() {
 let prev = performance.now(), ui = 0, sv = 0;
 function frame(now) {
   requestAnimationFrame(frame); const real = Math.min(.1, (now - prev) / 1000); prev = now; if (!S) return;
-  if (!paused && !S.over) { let t = real * (demo ? 3 : speed); while (t > 0) { step(Math.min(.25, t)); t -= .25; } }
+  if (!demo && !paused && !S.over) { let t = real * (demo ? 3 : speed); while (t > 0) { step(Math.min(.25, t)); t -= .25; } }
   if (W > 10) { view === 'solo' ? drawSolo(cx, W, H, cam.solo) : drawRadar(cx, W, H, cam.radar); }
-  if (playing && now - ui > 350) { ui = now; feed(); refresh(); const w = inset.width / dpr, h = inset.height / dpr; if (w > 10) view === 'solo' ? drawRadar(ix, w, h, fit('radar', w, h), 1) : drawSolo(ix, w, h, fit('solo', w, h), 1); if (S.over) finish(); else if (now - sv > 9000) { sv = now; save('cgru-turno', S); } }
+  if (playing && now - ui > 350) { ui = now; feed(); refresh(); guide(); const w = inset.width / dpr, h = inset.height / dpr; if (w > 10) view === 'solo' ? drawRadar(ix, w, h, fit('radar', w, h), 1) : drawSolo(ix, w, h, fit('solo', w, h), 1); if (S.over) finish(); else if (now - sv > 9000) { sv = now; save('cgru-turno', S); } }
 }
+let taught = true;
+const asking = () => S.ac.filter(a => S.pos[a.ctl] && needs(a)).sort((a, b) => a.nw - b.nw);
+function skip(max) { const end = S.t + max; while (S.t < end && !S.over && !asking().length) step(.25); }
+function guide() {
+  const g = $('guide'), l = asking(), q = l.map(a => [a, quick(a)]).find(x => x[1]); let t = '';
+  if (!taught && q) t = `Sua vez: ${esc(q[0].cs)} pede ${esc(needs(q[0]))}. Toque no botão preto “${esc(q[1][0])}” da fita.`;
+  else if (!l.length && !S.pos.a) t = 'Ninguém espera instrução agora.<button id="skip">Avançar até o próximo pedido</button>';
+  aside.classList.toggle('hint', !taught); if (g.dataset.h !== t) { g.dataset.h = t; g.innerHTML = t; } g.hidden = !t;
+}
+$('guide').onclick = e => { if (!e.target.closest('#skip')) return; skip(1200); lastLog = S.t; const f = asking()[0]; if (f) sel = f.id; refresh(); guide(); };
+$('start').onclick = e => { if (e.target !== $('start')) return; const c = e.currentTarget; c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); };
 function begin(state) {
   demo = false; playing = true; paused = false; sel = 0; mode = null; showMode(); if (state) S = state; else { save('cgru-opt', opt); newShift({ pos: POS[opt.pos][2], cfg: opt.cfg, time: opt.h * 3600, dens: opt.dens, len: opt.len }); }
-  lastLog = state ? S.t : 0; lastEv = S.t; setSpeed(1); setView(S.pos.a && !S.pos.g ? 'radar' : 'solo'); $('start').hidden = true; $('end').hidden = true; $('app').inert = false; inset.hidden = !!(S.pos.g && !S.pos.t && !S.pos.a); aside.dataset.t = 'strips'; tabs(); cam.user = 0; resize(); setPause(false); refresh();
+  if (!state) { skip(1200); const f = asking()[0]; if (f) sel = f.id; } taught = !!state; lastLog = S.t; lastEv = S.t; setSpeed(1); setView(S.pos.a && !S.pos.g ? 'radar' : 'solo'); $('start').hidden = true; $('end').hidden = true; $('app').inert = false; inset.hidden = !!(S.pos.g && !S.pos.t && !S.pos.a); aside.dataset.t = 'strips'; tabs(); cam.user = 0; resize(); setPause(false); refresh();
 }
 const setSpeed = v => { speed = v; $('speed').textContent = v + '×'; }, setPause = p => { paused = p; $('pause').textContent = p ? '▶' : '❚❚'; $('pause').setAttribute('aria-pressed', p); };
 $('speed').onclick = () => setSpeed({ 1: 2, 2: 4, 4: 8, 8: 1 }[speed]); $('pause').onclick = () => setPause(!paused);
@@ -266,6 +277,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && pla
 /* ---------- tela inicial ---------- */
 const chips = (id, k, L) => { $(id).innerHTML = L.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(opt[k]) === String(v)}">${t}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; opt[k] = typeof opt[k] === 'number' ? +b.dataset.v : b.dataset.v; for (const q of $(id).children) q.setAttribute('aria-pressed', q === b); if (k === 'h') hl(); if (k === 'h' || k === 'cfg') newShift({ pos: {}, cfg: opt.cfg, time: opt.h * 3600, dens: 1, len: 0 }); }; };
 const cnt = Array.from({ length: 24 }, (_, h) => D.dep.concat(D.arr).filter(r => +r.slice(0, 2) === h).length), top = Math.max(...cnt), hl = () => { $('hlab').textContent = `${pad(opt.h)}:00, ${cnt[opt.h]} voos na hora`; };
+if (!load('cgru-opt') && cnt[opt.h] < 25) opt.h = 9;
 chips('pos', 'pos', Object.entries(POS).map(([k, v]) => [k, `<b>${v[0]}</b><small>${v[1]}</small>`]));
 chips('hist', 'h', cnt.map((n, h) => [h, `<i style="height:${Math.round(n / top * 82)}%"></i>${h}`])); [...$('hist').children].forEach((b, h) => b.setAttribute('aria-label', `${h} horas, ${cnt[h]} voos`)); hl();
 chips('cfg', 'cfg', [['10', '10L / 10R (preferencial)'], ['28', '28R / 28L']]); chips('dens', 'dens', [[.5, 'Calmo'], [1, 'Real'], [1.5, 'Intenso']]); chips('len', 'len', [[30, '30 min'], [60, '1 hora'], [0, 'Sem limite']]);
