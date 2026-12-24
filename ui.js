@@ -228,7 +228,7 @@ $('view').onclick = inset.onclick = () => setView(view === 'solo' ? 'radar' : 's
 
 /* ---------- som ---------- */
 let ac = null; const beep = (f, d = .09) => { if (!sound || !ac || ouve) return; try { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.06, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch { /* sem áudio */ } };
-function voice(t, k) { if (ouve || k === 'c' && performance.now() - falei < 1500) return; if (!sound || !window.speechSynthesis || speed > 2) return; try { if (speechSynthesis.pending) return; const u = new SpeechSynthesisUtterance(t.replace(/QNH/g, 'Q N H').replace(/\b(\d\d)([LR])\b/g, (_, n, l) => n.split('').join(' ') + (l === 'L' ? ' esquerda' : ' direita'))); u.lang = 'pt-BR'; u.rate = 1.15; u.pitch = k === 'c' ? 1 : .85; speechSynthesis.speak(u); } catch { /* sem voz */ } }
+function voice(t, k) { if (ouve || k === 'c' && performance.now() - falei < 1500) return; if (!sound || !window.speechSynthesis || speed > 2) return; try { if (speechSynthesis.pending) return; const u = new SpeechSynthesisUtterance(t.replace(/QNH/g, 'Q N H').replace(/\b(\d\d)([LR])\b/g, (_, n, l) => n.split('').join(' ') + (l === 'L' ? ' esquerda' : ' direita'))); u.lang = 'pt-BR'; u.rate = 1.15; u.pitch = k === 'c' ? 1 : .85; const falta = 800 - (performance.now() - solto); if (falta > 0) setTimeout(() => { if (!ouve && sound && playing) speechSynthesis.speak(u); }, falta); else speechSynthesis.speak(u); } catch { /* sem voz */ } }
 $('snd').onclick = () => { sound = !sound; $('snd').setAttribute('aria-pressed', sound); try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (!sound && window.speechSynthesis) speechSynthesis.cancel(); } catch { sound = false; } beep(880); };
 function toast(t, k = '') { const p = document.createElement('p'); p.textContent = t; p.className = k; $('toast').append(p); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => p.remove(), 5200); }
 function feed() {
@@ -254,7 +254,7 @@ function cumpre(l) { // executa só o que o painel daquele avião permite agora
 }
 /* iPhone: o modo contínuo trava, então cada frase usa um reconhecedor novo; fora do Safari pode não haver serviço de voz */
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
-let conclui = null;
+let conclui = null, turno = 0, ouviu = false, solto = -1e9; // turno: escuta atual; ouviu: o microfone já funcionou nesta visita; solto: quando foi liberado
 function ditado(abre) { $('dita').hidden = !abre; if (abre) { $('fala').hidden = true; $('ditado').value = ''; $('ditado').focus(); } else $('ditado').blur(); }
 function semVoz(t, s) { ditado(true); balao(t, s, 1); }
 const ERROS = { 'not-allowed': ['O microfone está bloqueado.', IOS ? 'Permita em Ajustes, Apps, Safari, Microfone. Enquanto isso, use o campo acima.' : 'Permita o microfone no cadeado ao lado do endereço. Na versão do Claude ele pode não funcionar: use o link do site.'], 'service-not-allowed': ['O reconhecimento de voz não está disponível aqui.', IOS ? 'Abra o site no Safari, não pelo ícone da tela de início, e ative a Siri e o Ditado nos Ajustes. Enquanto isso, use o campo acima.' : 'Abra o jogo no Chrome ou no Edge.'], 'audio-capture': ['O microfone não respondeu.', 'Feche outros apps que usam o microfone e tente de novo.'], network: ['Sem conexão com o serviço de voz.', 'Confira a internet e tente de novo.'] };
@@ -264,38 +264,48 @@ function junta(res) { // resultados → até 5 versões da frase inteira
 }
 function escuta() {
   if (ouve || !playing) return; if (!Rec) return semVoz('Este navegador não reconhece voz.', 'Use o campo acima ou abra o site no Safari ou no Chrome.');
-  ditado(false); let antes = [], agora = [], parou = false, vezes = 0, vigia = 0; const passos = []; // passos: o que o navegador avisou, para explicar a falha
+  ditado(false); let antes = [], agora = [], parou = false, tenta = 0, espera = 0;
+  const meu = ++turno, vale = () => meu === turno && ouve; let vezes = 0, vigia = 0; const passos = []; // passos: o que o navegador avisou, para explicar a falha
   const tudo = () => !agora.length ? antes : !antes.length ? agora : agora.map((x, i) => (antes[i] || antes[0]) + ' ' + x);
-  const fecha = erro => {
-    clearTimeout(vigia); const R = rec, l = [...new Set(tudo())]; ouve = false; rec = conclui = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar';
-    try { R && R.abort(); } catch { /* já parou */ } try { ac && sound && ac.resume(); } catch { /* sem áudio */ }
+  const fecha = (erro, acabou) => {
+    if (meu !== turno) return; turno++; solto = performance.now(); clearTimeout(vigia); clearTimeout(espera); const R = rec, l = [...new Set(tudo())]; ouve = false; rec = conclui = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar';
+    if (!acabou) try { R && R.abort(); } catch { /* já parou */ } try { ac && sound && ac.resume(); } catch { /* sem áudio */ }
     if (!playing) return; if (l.length) return cumpre(l);
-    if (IOS && !ERROS[erro] && (!parou || !passos.includes('som'))) return semVoz('O microfone do iPhone não ativou.', `Se abriu o jogo por outro app, use “Abrir no Safari”. Enquanto isso, use o campo acima. Código: ${[...passos, erro || 'fim'].join(', ')}`);
+    if (IOS && !ERROS[erro] && (!parou || !passos.includes('som'))) return semVoz('O microfone do iPhone não respondeu.', ouviu ? `Recarregue a página ou use o campo acima. Código: ${[...passos, erro || 'fim'].join(', ')}` : `Se abriu o jogo por outro app, use “Abrir no Safari”. Enquanto isso, use o campo acima. Código: ${[...passos, erro || 'fim'].join(', ')}`);
     if (erro === 'aborted') { $('fala').hidden = true; return; } if (!erro || erro === 'no-speech') return balao('Não ouvi nada.', exemplo(), 1);
     const m = ERROS[erro] || ['A voz falhou.', erro]; IOS || /not-allowed/.test(erro) ? semVoz(...m) : balao(...m, 1);
   };
+  // o iPhone às vezes não religa o microfone depois da primeira fala ou de um som: descarta o reconhecedor e abre outro
+  const religa = () => {
+    if (!IOS || parou || tenta >= 3 || !vale()) return false; tenta++; passos.push('religou'); clearTimeout(espera); clearTimeout(vigia); balao('Religando o microfone…', 'Espere “Ouvindo” e repita.'); const R = rec; rec = null; try { R && R.abort(); } catch { /* já parou */ }
+    espera = setTimeout(() => { if (!vale()) return; if (!playing) return fecha(''); try { abre(); } catch { religa() || fecha('audio-capture'); } }, 250 * tenta); return true;
+  };
   const abre = () => {
     const R = rec = new Rec(); let erro = ''; R.lang = 'pt-BR'; R.interimResults = true; R.continuous = !IOS; R.maxAlternatives = 5;
-    R.onstart = () => passos.push('início'); R.onaudiostart = () => { passos.push('áudio'); }; R.onsoundstart = R.onspeechstart = () => { passos.includes('som') || passos.push('som'); clearTimeout(vigia); };
-    R.onresult = e => { if (rec !== R) return; clearTimeout(vigia); const l = junta(e.results); if (l.length) agora = l; balao((tudo()[0] || 'Ouvindo…')); };
+    R.onstart = () => { passos.push('início'); if (tenta && !tudo().length) balao('Ouvindo…', 'Pode falar.'); }; R.onaudiostart = () => { passos.push('áudio'); }; R.onsoundstart = R.onspeechstart = () => { passos.includes('som') || passos.push('som'); clearTimeout(vigia); };
+    R.onresult = e => { if (rec !== R) return; clearTimeout(vigia); const l = junta(e.results); if (l.length) { agora = l; ouviu = true; clearTimeout(espera); } balao((tudo()[0] || 'Ouvindo…')); };
     R.onerror = e => { erro = e.error; if (rec === R && /not-allowed/.test(erro)) fecha(erro); };
     R.onend = () => {
       if (rec !== R) return; const l = tudo();
       // terminou sozinho no meio da instrução (só o nome do voo, por exemplo): continua ouvindo
       if (IOS && !parou && l.length && (!erro || erro === 'no-speech') && vezes < 3 && VOZ.melhor(l, sel).erro) { antes = l; agora = []; vezes++; try { abre(); return; } catch { /* sem novo toque o iPhone pode recusar */ } }
-      fecha(erro);
+      if (!l.length && (erro === 'aborted' || erro === 'audio-capture' || performance.now() - t0 < 1500) && religa()) return;
+      fecha(erro, true);
     };
-    R.start();
+    const t0 = performance.now(); R.start();
+    if (IOS && ouviu) { clearTimeout(espera); espera = setTimeout(() => { if (rec === R && !tudo().length) religa() || fecha(''); }, passos.includes('som') ? 6000 : 4000); }
   };
-  conclui = () => { if (parou) return; parou = true; const R = rec; try { R.stop(); } catch { /* já parou */ } setTimeout(() => { if (conclui && rec === R) fecha(''); }, IOS ? 1200 : 2500); }; // o serviço às vezes não avisa que terminou
-  ouve = true; try { const f = window.speechSynthesis; if (f && (f.speaking || f.pending)) f.cancel(); if (ac && ac.state === 'running') ac.suspend(); } catch { /* sem áudio */ }
-  try { abre(); } catch { fecha('service-not-allowed'); return; }
+  conclui = () => { if (parou) return; parou = true; const R = rec; try { R && R.stop(); } catch { /* já parou */ } setTimeout(() => { if (vale()) fecha(''); }, IOS ? 1200 : 2500); }; // o serviço às vezes não avisa que terminou
+  let tocava = false; ouve = true; try { const f = window.speechSynthesis; if (f && (f.speaking || f.pending)) { f.cancel(); tocava = true; } if (ac && ac.state === 'running') { ac.suspend(); tocava = true; } } catch { /* sem áudio */ }
+  const falta = !IOS || !ouviu ? 0 : Math.max(tocava ? 300 : 0, 500 - (performance.now() - solto)); // dá tempo de o som ou a escuta anterior soltarem o microfone
+  if (falta > 0) espera = setTimeout(() => { if (vale() && !parou) try { abre(); } catch { religa() || fecha('audio-capture'); } }, falta);
+  else try { abre(); } catch { fecha('service-not-allowed'); return; }
   $('mic').setAttribute('aria-pressed', true); $('mic').lastChild.textContent = 'Ouvindo'; balao('Ouvindo…', exemplo());
   // em alguns navegadores do iPhone nada acontece; o prazo dá tempo de responder aos pedidos de permissão
-  const R0 = rec; if (IOS) vigia = setTimeout(() => { if (rec !== R0) return; balao('Ainda não ouvi nada.', 'Permita o microfone, se for pedido, ou toque no botão de teclado.'); vigia = setTimeout(() => { if (rec === R0) fecha('service-not-allowed'); }, 15000); }, 8000);
+  if (IOS) vigia = setTimeout(() => { if (!vale()) return; balao('Ainda não ouvi nada.', 'Permita o microfone, se for pedido, ou toque no botão de teclado.'); vigia = setTimeout(() => { if (vale()) fecha('service-not-allowed'); }, 15000); }, 8000);
 }
 const envia = () => { if (conclui) conclui(); };
-const teclado = () => { if (rec) { const R = rec; ouve = false; rec = conclui = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar'; try { R.abort(); } catch { /* já parou */ } } if (playing) ditado($('dita').hidden); }; $('ditax').onclick = () => ditado(false);
+const teclado = () => { if (ouve) { const R = rec; turno++; solto = performance.now(); ouve = false; rec = conclui = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar'; try { R && R.abort(); } catch { /* já parou */ } } if (playing) ditado($('dita').hidden); }; $('ditax').onclick = () => ditado(false);
 /* no iPhone o clique criado a partir do toque pode não chegar: age no próprio fim do toque e descarta o clique */
 function aoTocar(b, f) {
   const roda = () => { try { f(); } catch (e) { balao('O botão falhou.', `Código: ${e && e.message || e}`, 1); } };
