@@ -295,14 +295,21 @@ function escuta() {
   const R0 = rec; if (IOS) vigia = setTimeout(() => { if (rec !== R0) return; balao('Ainda não ouvi nada.', 'Permita o microfone, se for pedido, ou toque no botão de teclado.'); vigia = setTimeout(() => { if (rec === R0) fecha('service-not-allowed'); }, 15000); }, 8000);
 }
 const envia = () => { if (conclui) conclui(); };
-$('tec').onclick = () => { if (rec) { const R = rec; ouve = false; rec = conclui = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar'; try { R.abort(); } catch { /* já parou */ } } if (playing) ditado($('dita').hidden); }; $('ditax').onclick = () => ditado(false);
+const teclado = () => { if (rec) { const R = rec; ouve = false; rec = conclui = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar'; try { R.abort(); } catch { /* já parou */ } } if (playing) ditado($('dita').hidden); }; $('ditax').onclick = () => ditado(false);
+/* no iPhone o clique criado a partir do toque pode não chegar: age no próprio fim do toque e descarta o clique */
+function aoTocar(b, f) {
+  const roda = () => { try { f(); } catch (e) { balao('O botão falhou.', `Código: ${e && e.message || e}`, 1); } };
+  b.addEventListener('touchstart', () => b.classList.add('toque'), { passive: true }); b.addEventListener('touchcancel', () => b.classList.remove('toque'));
+  b.addEventListener('touchend', e => { b.classList.remove('toque'); e.preventDefault(); roda(); }, { passive: false }); return roda;
+}
+$('tec').onclick = aoTocar($('tec'), teclado);
 $('dita').onsubmit = e => { e.preventDefault(); const t = $('ditado').value.trim(); if (!t || !playing) return; const r = cumpre([t]); if (!r.erro) ditado(false); };
 { // mouse: segurar; toque: um toque abre, outro envia
   let t0 = 0, antes = false, tipo = ''; const mic = $('mic'); mic.addEventListener('contextmenu', e => e.preventDefault());
   mic.addEventListener('pointerdown', e => { tipo = e.pointerType; if (e.pointerType !== 'mouse') return; antes = ouve; t0 = performance.now(); if (!ouve) { mic.setPointerCapture(e.pointerId); escuta(); } });
   mic.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && (antes || performance.now() - t0 > 400)) envia(); });
-  mic.addEventListener('click', e => { if (e.detail && tipo === 'mouse') return; // o mouse já foi tratado; o tipo informado no clique não é confiável no iPhone
-    ouve ? envia() : escuta(); });
+  const toca = aoTocar(mic, () => ouve ? envia() : escuta());
+  mic.addEventListener('click', e => { if (e.detail && tipo === 'mouse') return; toca(); }); // o mouse já foi tratado acima; sobra o teclado
   addEventListener('keydown', e => { if (e.target.matches('input,select')) return; if ((e.key === 'v' || e.key === 'V') && !e.repeat && !e.ctrlKey && !e.metaKey && playing) { e.preventDefault(); escuta(); } }); addEventListener('keyup', e => { if (e.key === 'v' || e.key === 'V') envia(); });
 }
 

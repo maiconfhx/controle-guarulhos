@@ -13,7 +13,7 @@
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg2);color:var(--ink);font:500 16px/1.35 var(--ui);overscroll-behavior:none}
 button,select,input{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:6px;background:#24505a;padding:0 14px;cursor:pointer;touch-action:manipulation}
-button:hover{background:#2f6470}button:focus-visible,input:focus-visible{outline:3px solid var(--sign);outline-offset:1px}
+@media(hover:hover){button:hover{background:#2f6470}}button:focus-visible,input:focus-visible{outline:3px solid var(--sign);outline-offset:1px}
 button[aria-pressed=true],button.main{background:var(--sign);color:#14130a;font-weight:700}
 button.warn{background:#7c2f28}
 #app{height:100%;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 372px;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
@@ -30,7 +30,7 @@ header button{padding:0 11px;min-width:44px}
 #toast p{margin:0;background:#12333ae8;padding:7px 12px;border-radius:6px;font-size:15px}#toast .w{background:#8c2f25}#toast .g{color:#c9f2a5}
 #mode{position:absolute;left:12px;right:12px;bottom:12px;background:var(--sign);color:#14130a;padding:10px 12px;border-radius:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:2}#mode span{flex:1 1 180px;font-weight:600}#mode button{background:#14130a;color:#fff}.m #inset,.m #falar{visibility:hidden}
 #falar{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}#tec{display:none;width:52px;border-radius:26px;padding:0;place-items:center}#dita{position:absolute;left:8px;right:8px;top:8px;z-index:3;display:flex;flex-wrap:wrap;gap:8px;background:#0c252b;border:1px solid var(--line);border-radius:8px;padding:10px}#dita[hidden]{display:none}#dita label{flex:1 0 100%;font-size:15px}#dita input{flex:1 1 0;min-height:44px;font-size:16px;background:#12333a;border:1px solid var(--line);border-radius:6px;padding:0 10px}@media(pointer:coarse){#tec{display:grid}}
-#mic{height:56px;padding:0 18px 0 14px;border-radius:28px;display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;background:#24505a;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#mic[aria-pressed=true]{background:#c8321f;color:#fff}#mic *{pointer-events:none}
+#mic{height:56px;padding:0 18px 0 14px;border-radius:28px;display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;background:#24505a;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#mic.toque,#tec.toque{background:#c8321f;color:#fff}#mic[aria-pressed=true]{background:#c8321f;color:#fff}#mic *{pointer-events:none}
 #fala{position:absolute;right:12px;bottom:78px;width:min(400px,calc(100% - 24px));background:#0c252bf2;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:16px;line-height:1.3;pointer-events:none}#fala small{display:block;color:var(--dim);font-size:14px}#fala.e{border-color:var(--bad)}
 aside{background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
 nav{display:none}
@@ -123,14 +123,14 @@ nav{display:none}
     <li><b>Voz.</b> Segure o botão “Falar” (ou a tecla V) e diga o voo e a instrução; no celular, toque para falar e toque de novo para enviar (no iPhone, a instrução também segue sozinha quando você para de falar). Números podem ser ditos um a um: “Gol uno uno cinco meia”. Se o microfone falhar, o botão de teclado abre um campo para ditar pelo microfone do teclado. Exemplos: “Gol 1234, curva à direita proa 030, desça para 6000 pés”, “TAM 8084, autorizado decolagem”, “Azul 2708, táxi ponto de espera golf via bravo, golf”. Sem dizer o voo, vale para o avião selecionado. O navegador pode enviar o áudio ao serviço de voz dele (Google, Apple ou Microsoft).</li>
     <li><b>Saídas no radar</b> param em 7.000 pés até você autorizar a subida.</li>
   </ul>
-  <p class="src">Atalhos: espaço pausa, T troca de tela, V fala, + e − dão zoom, Esc cancela.</p>
+  <p class="src">Atalhos: espaço pausa, T troca de tela, V fala, + e − dão zoom, Esc cancela. Versão 4.</p>
   <div class="go"><button class="main" id="hclose">Voltar</button><button class="warn" id="quit" hidden>Encerrar turno</button></div>
 </div></div>
 <div id="end" hidden><div class="card" id="endc"></div></div>
 
-<script src="data.js"></script>
-<script src="sim.js"></script>
-<script src="voz.js"></script>
-<script src="ui.js"></script>
+<script src="data.js?v=4"></script>
+<script src="sim.js?v=4"></script>
+<script src="voz.js?v=4"></script>
+<script src="ui.js?v=4"></script>
 </body>
 </html>
