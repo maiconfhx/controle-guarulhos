@@ -35,11 +35,9 @@ const LAB = []; { // letras das taxiways, uma a cada ~420 m
   for (const r in by) { const got = []; by[r].sort((p, q) => q[2] - p[2]).forEach(p => { if (got.every(g => hyp(g[0] - p[0], g[1] - p[1]) > 420)) { got.push(p); LAB.push([r, p[0], p[1]]); } }); }
 }
 const HOT = [['HS1', '10L', -60, 20], ['HS2', '10R', 520, -110], ['HS3', '10L', 1601, 0], ['HS4', '10L', 2213, 0]].map(([n, k, s, t]) => { const r = RW[k]; return [n, r.x + r.ux * s - r.uy * t, r.y + r.uy * s + r.ux * t]; });
-const mix = (a, b, f) => { const p = i => parseInt(a.substr(i, 2), 16), q = i => parseInt(b.substr(i, 2), 16); return 'rgb(' + [1, 3, 5].map(i => Math.round(p(i) + (q(i) - p(i)) * f)).join() + ')'; };
-const nightF = () => { const h = (S.t % 86400) / 3600; return h < 5 || h > 19.4 ? 1 : h < 6 ? 6 - h : h > 18.2 ? (h - 18.2) / 1.2 : 0; };
-const PAL = { grass: ['#7f9b63', '#13231d'], aero: ['#8fa86f', '#182b22'], apron: ['#b9bab2', '#59605e'], tw: ['#8d918e', '#343c3d'], rw: ['#4c5154', '#1d2326'], bld: ['#efe9da', '#c8b98e'], roof: ['#cfc7b2', '#7d7355'], line: ['#e8c62e', '#3ecf7a'], mark: ['#ffffff', '#cdd6d6'] };
+const PAL = { grass: '#0a2224', aero: '#0d282a', apron: '#1b3a3c', tw: '#264749', rw: '#050f11', bld: '#3b5a5b', roof: '#557778', line: '#4f9484', mark: '#b9c9c6' };
 function drawSolo(c, w, h, cm, mini) {
-  const f = nightF(), col = k => mix(PAL[k][0], PAL[k][1], f), m = mat(cm, w, h), z = cm.z, T = (k = 1) => c.setTransform(m[0] * dpr, m[1] * dpr, m[2] * dpr, m[3] * dpr, m[4] * dpr, m[5] * dpr);
+  const col = k => PAL[k], m = mat(cm, w, h), z = cm.z, T = (k = 1) => c.setTransform(m[0] * dpr, m[1] * dpr, m[2] * dpr, m[3] * dpr, m[4] * dpr, m[5] * dpr);
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = col('grass'); c.fillRect(0, 0, w, h); T();
   c.lineJoin = c.lineCap = 'round'; c.fillStyle = col('aero'); c.fill(aeroP); c.fillStyle = col('apron'); c.fill(aprP);
   c.strokeStyle = col('tw'); c.lineWidth = 25; c.stroke(twNamed); c.lineWidth = 14; c.strokeStyle = col('apron'); c.stroke(twP); c.strokeStyle = col('tw'); c.lineWidth = 23; c.stroke(twNamed);
@@ -48,24 +46,24 @@ function drawSolo(c, w, h, cm, mini) {
     c.fillStyle = col('tw'); c.fillRect(-150, -31, L + 300, 62); c.fillStyle = col('rw'); c.fillRect(k === '10L' ? -88 : -60, -23, L + (k === '10L' ? 153 : 120), 46);
     c.fillStyle = col('mark'); if (z > .05) { for (let s = 260; s < L - 260; s += 60) c.fillRect(s, -.8, 32, 1.6); for (const e of [0, 1]) for (let i = -5; i <= 5; i++) if (i) c.fillRect(e ? L - 36 : 6, i * 3.6 - 1, 30, 2); for (const e of [400, L - 445]) { c.fillRect(e, 8, 45, 7); c.fillRect(e, -15, 45, 7); } }
     c.fillRect(-2, -23, 3, 46); c.fillRect(L - 1, -23, 3, 46);
-    if (f > .4) { c.fillStyle = '#fff6d0'; const q = Math.max(2.5, 1.3 / z); for (let s = 0; s <= L; s += 60) { c.fillRect(s, 24, q, q); c.fillRect(s, -24 - q, q, q); } c.fillStyle = '#58ff9a'; const op = S.cfg === '28' ? L : 0; for (let i = -22; i <= 22; i += 6) c.fillRect(op, i, q, q); }
+    { c.fillStyle = '#7d8f8b'; const q = Math.max(2.5, 1.3 / z); for (let s = 0; s <= L; s += 60) { c.fillRect(s, 24, q, q); c.fillRect(s, -24 - q, q, q); } c.fillStyle = '#58ff9a'; const op = S.cfg === '28' ? L : 0; for (let i = -22; i <= 22; i += 6) c.fillRect(op, i, q, q); }
     c.restore();
   }
   c.strokeStyle = col('line'); c.lineWidth = Math.max(.7, .7 / z); c.globalAlpha = z > .16 ? .9 : .45; c.stroke(twP); c.globalAlpha = 1;
-  c.save(); c.translate(6, -9); c.fillStyle = f > .5 ? '#0009' : '#0004'; c.fill(bldP); c.restore();
+  c.save(); c.translate(6, -9); c.fillStyle = '#0006'; c.fill(bldP); c.restore();
   c.fillStyle = col('bld'); c.fill(bldP); c.strokeStyle = col('roof'); c.lineWidth = Math.max(2, 1 / z); c.stroke(bldP); c.lineWidth = 4; c.stroke(jbP);
   if (!mini) {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const k of ['10L', '28R', '10R', '28L']) { const r = RW[k], p = proj(m, r.x - r.ux * 210, r.y - r.uy * 210); c.font = '700 15px "Barlow Semi Condensed",sans-serif'; tag(c, k, p, '#a51d14', '#fff'); }
     c.font = '700 12px "Barlow Semi Condensed",sans-serif'; if (z > .13) for (const [r, x, y] of LAB) { if (r.length > 1 && z < (/^Y\d/.test(r) ? .6 : .2)) continue; const p = proj(m, x, y); if (p[0] > -20 && p[0] < w + 20 && p[1] > -20 && p[1] < h + 20) tag(c, r, p, '#16160e', '#ffd400', 1); }
-    if (z > .16) for (const [n, x, y] of HOT) { const p = proj(m, x, y); c.strokeStyle = '#e0218a'; c.lineWidth = 2; c.beginPath(); c.arc(p[0], p[1], 62 * z, 0, 7); c.stroke(); c.fillStyle = f > .4 ? '#ff8ac6' : '#a80f61'; c.fillText(n, p[0] + 62 * z + 14, p[1] + 14); }
-    if (z > .55) { c.fillStyle = f > .4 ? '#dfe6df' : '#33403c'; c.font = '11px B612,sans-serif'; for (const r in STAND) { const q = STAND[r], p = proj(m, q.x + Math.sin(rad(q.h)) * 9, q.y + Math.cos(rad(q.h)) * 9); c.fillText(r, ...p); } }
+    if (z > .16) for (const [n, x, y] of HOT) { const p = proj(m, x, y); c.strokeStyle = '#a14f77'; c.lineWidth = 1.5; c.beginPath(); c.arc(p[0], p[1], 62 * z, 0, 7); c.stroke(); c.fillStyle = '#c987a6'; c.fillText(n, p[0] + 62 * z + 14, p[1] + 14); }
+    if (z > .55) { c.fillStyle = '#9db5b2'; c.font = '11px B612,sans-serif'; for (const r in STAND) { const q = STAND[r], p = proj(m, q.x + Math.sin(rad(q.h)) * 9, q.y + Math.cos(rad(q.h)) * 9); c.fillText(r, ...p); } }
   }
   /* rotas */
   const s = byId(sel); c.lineCap = 'round';
   if (!mini && s && s.path && s.st !== 'air') pathLine(c, m, s, '#ffd400');
   if (mode && mode.k === 'via' && mode.nl) { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.strokeStyle = '#ff3fa4'; c.lineWidth = 5; c.beginPath(); mode.nl.forEach((n, i) => { const p = proj(m, ...nodeXY(n)); i ? c.lineTo(...p) : c.moveTo(...p); }); c.stroke(); mode.via.forEach(n => { const p = proj(m, ...nodeXY(n)); c.fillStyle = '#fff'; c.beginPath(); c.arc(...p, 7, 0, 7); c.fill(); c.stroke(); }); }
-  for (const a of S.ac) if ((a.st !== 'air' || a.alt < ELEV + 1700) && !(mini && (a.st === 'park' || a.st === 'in'))) sprite(c, m, a, z, f, mini);
+  for (const a of S.ac) if ((a.st !== 'air' || a.alt < ELEV + 1700) && !(mini && (a.st === 'park' || a.st === 'in'))) sprite(c, m, a, z, mini);
   if (!mini) labelsSolo(c, m, w, h, z);
 }
 function tag(c, t, p, bg, fg, small) { const w = c.measureText(t).width + (small ? 8 : 12), h = small ? 16 : 20; c.fillStyle = bg; c.fillRect(p[0] - w / 2, p[1] - h / 2, w, h); c.fillStyle = fg; c.fillText(t, p[0], p[1] + 1); }
@@ -74,16 +72,12 @@ function pathLine(c, m, a, col) {
   a.path.forEach((p, i) => { if (a.cum[i] > a.s) c.lineTo(...proj(m, ...p)); }); c.stroke(); c.globalAlpha = 1;
   for (const h of a.hs || []) if (!h.ok) { const p = proj(m, ...at(a, h.s + a.L / 2)); c.fillStyle = '#e02b20'; c.beginPath(); c.arc(...p, 6, 0, 7); c.fill(); }
 }
-function sprite(c, m, a, z, f, mini) {
-  const k = Math.max(1, (mini ? 9 : a.id === sel ? 20 : W < 600 ? 12 : 18) / (a.L * z)), L = a.L * k, W2 = a.W * k / 2, p = AIRL[a.al] ? AIRL[a.al][2] : '#888', up = Math.max(0, a.alt - ELEV) * .3048;
-  c.setTransform(m[0] * dpr, m[1] * dpr, m[2] * dpr, m[3] * dpr, m[4] * dpr, m[5] * dpr); c.translate(a.x, a.y);
-  const body = () => { const r = L * .055; c.beginPath(); c.moveTo(0, L * .5); c.quadraticCurveTo(r, L * .46, r, L * .36); c.lineTo(r, L * .1); c.lineTo(W2, -L * .14); c.lineTo(W2, -L * .2); c.lineTo(r, -L * .1); c.lineTo(r * .7, -L * .36); c.lineTo(W2 * .37, -L * .46); c.lineTo(W2 * .37, -L * .5); c.lineTo(0, -L * .46); c.lineTo(-W2 * .37, -L * .5); c.lineTo(-W2 * .37, -L * .46); c.lineTo(-r * .7, -L * .36); c.lineTo(-r, -L * .1); c.lineTo(-W2, -L * .2); c.lineTo(-W2, -L * .14); c.lineTo(-r, L * .1); c.lineTo(-r, L * .36); c.quadraticCurveTo(-r, L * .46, 0, L * .5); };
-  c.save(); c.translate(5 + up * .35, -7 - up * .5); c.rotate(-rad(a.h)); body(); c.fillStyle = '#0005'; c.fill(); c.restore();
-  c.save(); c.rotate(-rad(a.h)); body(); c.fillStyle = f > .5 ? '#dfe5e6' : '#ffffff'; c.fill(); c.lineWidth = Math.max(.6, .9 / z); c.strokeStyle = a.id === sel ? '#ffd400' : a.cf === 2 ? '#ff2a1a' : '#26302e'; if (a.id === sel) c.lineWidth *= 3; c.stroke();
-  c.fillStyle = p; c.beginPath(); c.moveTo(-L * .035, -L * .28); c.lineTo(L * .035, -L * .28); c.lineTo(L * .02, -L * .49); c.lineTo(-L * .02, -L * .49); c.fill(); c.fillRect(-W2 * .37, -L * .5, W2 * .74, L * .045);
-  c.fillStyle = '#59666a'; for (const q of a.ty === 'A388' ? [.3, .52, -.3, -.52] : [.33, -.33]) c.fillRect(q * W2 - L * .018, -L * .045, L * .036, L * .09);
-  if (a.st !== 'park' && a.st !== 'in') { const q = Math.max(1.4, 2 / z) * (mini ? .6 : 1); c.fillStyle = '#ff3b30'; c.beginPath(); c.arc(-W2, -L * .17, q, 0, 7); c.fill(); c.fillStyle = '#25e06b'; c.beginPath(); c.arc(W2, -L * .17, q, 0, 7); c.fill(); if ((performance.now() + a.id * 137) % 1200 < 130) { c.fillStyle = '#ff5a4a'; c.beginPath(); c.arc(0, 0, q * 1.9, 0, 7); c.fill(); } if (f > .3 && ['roll', 'land', 'air', 'lined'].includes(a.st)) { c.fillStyle = '#fff6c433'; c.beginPath(); c.moveTo(0, L * .45); c.lineTo(-38, L * .45 + 190); c.lineTo(38, L * .45 + 190); c.fill(); } }
-  c.restore();
+function sprite(c, m, a, z, mini) { // ícone simples: azul sai, amarelo chega, cinza parado
+  const k = Math.max(1, (mini ? 9 : a.id === sel ? 20 : W < 600 ? 12 : 17) / (a.L * z)), L = a.L * k, w = a.W * k / 2, r = L * .06, off = a.st === 'park' || a.st === 'in';
+  c.setTransform(m[0] * dpr, m[1] * dpr, m[2] * dpr, m[3] * dpr, m[4] * dpr, m[5] * dpr); c.translate(a.x, a.y); c.rotate(-rad(a.h));
+  c.beginPath(); [[0, .5], [r, .4], [r, .12], [w, -.14], [w, -.22], [r, -.1], [r * .7, -.36], [w * .36, -.46], [w * .36, -.52], [0, -.47]].forEach(([x, y], i) => i ? c.lineTo(x, y * L) : c.moveTo(x, y * L));
+  [[w * .36, -.52], [w * .36, -.46], [r * .7, -.36], [r, -.1], [w, -.22], [w, -.14], [r, .12], [r, .4]].forEach(([x, y]) => c.lineTo(-x, y * L)); c.closePath();
+  c.fillStyle = a.cf === 2 ? '#ff5a45' : a.id === sel ? '#ffffff' : off ? '#7f9a99' : a.k === 'A' ? '#f4d968' : '#8fd0ee'; c.fill();
 }
 function labelsSolo(c, m, w, h, z) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.font = '700 12px B612,sans-serif'; c.textAlign = 'left'; const used = [];
@@ -120,7 +114,7 @@ function drawRadar(c, w, h, cm, mini) {
     c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); c.moveTo(...p); c.lineTo(...proj(m, a.x + Math.sin(rad(a.h)) * a.v * 60, a.y + Math.cos(rad(a.h)) * a.v * 60)); c.stroke();
     c.fillRect(p[0] - 3.5, p[1] - 3.5, 7, 7); if (a.cf) { c.strokeStyle = a.cf === 2 ? '#ff5a45' : '#ffb03a'; c.beginPath(); c.arc(...p, Math.max(10, 1.5 * NM * z), 0, 7); c.stroke(); }
     if (mini) { c.font = '10px B612,sans-serif'; c.fillText(AIRL[a.al][1].slice(0, 3).toUpperCase() + a.num, p[0] + 6, p[1] - 6); continue; }
-    const l1 = a.cs + (a.wk !== 'M' ? ' H' : ''), ar = a.vs > 3 ? '↑' : a.vs < -3 ? '↓' : ' ', l2 = `${pad(Math.round(a.alt / 100), 3)}${ar}${pad(Math.round(Math.min(a.tAlt, 99900) / 100), 3)} ${Math.round(a.ias / 10)}`, tw = Math.max(c.measureText(l1).width, c.measureText(l2).width) + 6;
+    const l1 = a.cs + (a.wk !== 'M' ? ' H' : ''), ar = a.vs > 3 ? '↑' : a.vs < -3 ? '↓' : ' ', l2 = `${pad(Math.round(a.alt / 100), 3)}${ar}${pad(Math.round(Math.min(a.tAlt, 99900) / 100), 3)} ${Math.round(a.ias / 10)}${a.ils ? a.ils.loc ? ' LOC' : ' ILS' : ''}`, tw = Math.max(c.measureText(l1).width, c.measureText(l2).width) + 6;
     let r = null; for (const [dx, dy] of [[12, -34], [12, 8], [-12 - tw, -34], [-12 - tw, 8], [22, -54], [22, 28], [-22 - tw, -54], [-22 - tw, 28]]) { const q = [p[0] + dx, p[1] + dy, tw, 30]; if (!used.some(u => q[0] < u[0] + u[2] && u[0] < q[0] + q[2] && q[1] < u[1] + u[3] && u[1] < q[1] + q[3])) { r = q; break; } } r = r || [p[0] + 12, p[1] - 34, tw, 30]; used.push(r);
     c.strokeStyle = '#4e8180'; c.lineWidth = 1; c.beginPath(); c.moveTo(...p); c.lineTo(r[0] + (r[0] > p[0] ? 0 : tw), r[1] + 15); c.stroke(); if (nd) { c.fillStyle = '#a5230f'; c.fillRect(r[0] - 1, r[1], tw, 15); } c.fillStyle = nd ? '#fff' : col; c.fillText(l1, r[0] + 2, r[1] + 8); c.fillStyle = col; c.fillText(l2, r[0] + 2, r[1] + 22);
   }
@@ -130,14 +124,16 @@ function drawRadar(c, w, h, cm, mini) {
 /* ---------- fitas e comandos ---------- */
 const NEXT = { pushback: ['Pushback', 'push'], 'táxi': ['Táxi', 'taxi'], 'cruzar pista': ['Cruzar', 'cross'], pouso: ['Pouso', 'land'], 'ir à Torre': ['Torre', 'tower'], descida: ['Via STAR', 'viastar'], subida: ['Subir FL240', 'alt', { v: 24000 }], 'aproximação': ['ILS', 'ils'] };
 function quick(a) {
-  const n = needs(a); if (!n || !S.pos[a.ctl]) return null;
+  const n = needs(a); if (!S.pos[a.ctl]) return null;
+  if (!n && a.st === 'air' && a.ctl === 'a' && a.nav.m === 'hdg') return a.k === 'A' && !a.ils && crosses(a, CFG[S.cfg].arr) ? [`ILS ${CFG[S.cfg].arr}`, 'ils', { rw: CFG[S.cfg].arr }] : a.ils ? null : ['Reassumir', 'resume'];
+  if (!n) return null;
   if (n === 'decolagem') { const w = Math.ceil(wakeLeft(a)), oc = occupied(a.rw, a.id) || crossing(RW[a.rw].k); return a.st === 'lined' ? [w ? `Esteira ${w}s` : 'Decolar', 'takeoff'] : oc ? ['Alinhar', 'lineup'] : [w ? `Alinhar ${w}s` : 'Decolar', w ? 'lineup' : 'takeoff']; }
   if (n === 'impasse') return ['Ver', '_see'];
   const q = NEXT[n]; return q ? q[1] === 'ils' ? [`ILS ${CFG[S.cfg].arr}`, 'ils', { rw: CFG[S.cfg].arr }] : q : null;
 }
 function status(a) {
   const n = needs(a), w = Math.floor(S.t - (a.nw || S.t)); if (n && S.pos[a.ctl]) return [`pede ${n}${w > 45 ? ` há ${w < 90 ? w + ' s' : Math.floor(w / 60) + ' min'}` : ''}`, 1];
-  if (a.st === 'air') { const [d] = rwDist(a, a.rw); if (a.k === 'A' && a.ils && a.ils.loc) return [`final ${a.rw}, ${d.toFixed(1)} NM${a.cl ? ', pouso autorizado' : ''}`]; return [`${fl(a.alt)}, ${Math.round(a.ias)} nós${a.nav.m === 'ga' ? ', arremetendo' : a.ils ? ', ILS autorizado' : ''}`]; }
+  if (a.st === 'air') { const [d] = rwDist(a, a.rw); if (a.k === 'A' && a.ils && a.ils.loc) return [`final ${a.rw}, ${d.toFixed(1)} NM${a.cl ? ', pouso autorizado' : ''}`]; return [`${fl(a.alt)}, ${Math.round(a.ias)} nós${a.nav.m === 'ga' ? ', arremetendo' : a.ils ? a.nav.m === 'hdg' && !crosses(a, a.ils.rw) ? `, ILS ${a.ils.rw} autorizado, mas a proa não cruza o eixo` : `, ILS ${a.ils.rw} autorizado` : a.nav.m === 'hdg' ? ', em vetor' : ''}`]; }
   return [{ park: 'no portão, pushback ' + clock(a.eobt || S.t), push: 'em pushback', reqpush: 'pronto no portão', reqtaxi: 'aguarda táxi', taxi: a.stop ? 'mantendo posição' : a.gw ? 'dando passagem' : a.blk ? 'atrás de tráfego' : a.k === 'D' ? 'taxiando para ' + a.hp : 'taxiando para ' + a.stand, hold: 'ponto de espera', lineup: 'alinhando', lined: 'alinhado', roll: 'decolando', land: 'pousando', exit: a.atHold ? 'antes da ' + CFG[S.cfg].dep : 'livrando a pista', in: 'estacionado' }[a.st] || ''];
 }
 function strips() {
@@ -168,7 +164,9 @@ function panel() {
   if (a.st === 'air' && a.ctl === 't' && a.k === 'A') h += row((a.cl ? '' : b('Autorizar pouso ' + a.rw, 'land', 0, 'main')) + (a.nav.m === 'ga' ? '' : b('Arremeter', 'ga', 0, 'warn')));
   if (a.st === 'air' && a.ctl === 'a') {
     const m0 = mag(a.nav.m === 'hdg' ? a.nav.h : a.h), t = d => ((m0 + d + 719) % 360) + 1, A = a.k === 'A', C = CFG[S.cfg];
-    if (A) h += row((a.ils && a.ils.loc ? b('Contate Torre', 'tower', 0, 'main') : b('ILS ' + C.arr, 'ils', { rw: C.arr }, 'main') + b('ILS ' + C.alt, 'ils', { rw: C.alt })) + (a.star && a.nav.m === 'star' && !a.via ? b('Descer via STAR', 'viastar') : ''));
+    const loc = a.ils && a.ils.loc, il = r => a.ils && a.ils.rw === r ? b(`Cancelar ILS ${r}`, 'noils', 0, 'warn') : b('Autorizar ILS ' + r, 'ils', { rw: r }, r === C.arr && !a.ils ? 'main' : '');
+    if (A) h += row((loc || aligned(a) ? b('Transferir para a Torre', 'tower', 0, 'main') : '') + (loc ? b('Cancelar ILS', 'noils', 0, 'warn') : il(C.arr) + il(C.alt)));
+    h += row((['hdg', 'hold', 'dct'].includes(a.nav.m) ? b('Reassumir navegação', 'resume', 0, a.ils ? '' : 'main') : '') + (A && a.star && a.nav.m === 'star' && !a.via ? b('Descer via STAR', 'viastar') : ''));
     h += row([-90, -30, -10, 10, 30, 90].map(d => b((d < 0 ? '↶' : '↷') + pad(t(d), 3), 'hdg', { v: t(d), turn: Math.sign(d) })).join(''), `Proa atual ${pad(m0, 3)}`, 'k');
     h += row((A ? [6000, 7000, 8000, 9000, 10000, 12000] : [7000, 10000, 13000, 16000, 20000, 24000]).map(v => b(v < 8500 ? v : 'FL' + pad(v / 100, 3), 'alt', { v }, a.tAlt === v ? 'main' : '')).join(''), 'Altitude', 'k');
     h += row((A ? [160, 180, 200, 220, 250, 0] : [210, 250, 290, 0]).map(v => b(v || 'Livre', 'spd', { v }, (a.tSpd || 0) === v ? 'main' : '')).join(''), 'Velocidade (nós)', 'k');

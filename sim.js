@@ -299,8 +299,16 @@ function clearIls(a, rw, quiet) {
   if (!quiet) atc(a, 'Controle', `autorizada aproximação ${ap.name} pista ${rw}`);
 }
 const rwDist = (a, rw) => { const [s, t] = onRw(RW[rw], a.x, a.y); return [-s / NM, t / NM]; };   // NM até a cabeceira, desvio lateral
+const keepNav = a => { if (a.nav && a.nav.l) a.res = { l: a.nav.l, i: a.nav.i, via: a.via }; };
+function aligned(a) { // pista com a qual a aeronave já está alinhada, mesmo em vetor
+  for (const rw of [CFG[S.cfg].arr, CFG[S.cfg].alt]) { const [d, e] = rwDist(a, rw); if (d > 3 && d < 22 && Math.abs(e) < .35 && Math.abs(adiff(RW[rw].crs, a.h)) < 20 && a.alt < ELEV + 50 + d * 318.4 + 1500) return rw; } return '';
+}
+function crosses(a, rw) { // a proa atual cruza o eixo da pista em posição utilizável?
+  const r = RW[rw], [d, e] = rwDist(a, rw), H = rad(a.nav.m === 'hdg' ? a.nav.h : a.h), hx = Math.sin(H), hy = Math.cos(H), lat = -hx * r.uy + hy * r.ux, fw = hx * r.ux + hy * r.uy;
+  if (Math.abs(e) < .5 && fw > .85) return true; if (e * lat >= 0 || fw < -.17) return false; const at = d - (-e / lat) * fw; return at > 3 && at < 26;
+}
 function goAround(a, why, fault) {
-  a.nav = { m: 'ga', i: 0 }; a.ils = null; a.tAlt = 6000; a.tSpd = 0; a.cl = false; a.via = 0; a.ctl = 't'; a.w = S.t; if (a.st === 'land') a.st = 'air'; a.ias = Math.max(a.ias, a.vapp + 5);
+  a.nav = { m: 'ga', i: 0 }; a.res = null; a.ils = null; a.tAlt = 6000; a.tSpd = 0; a.cl = false; a.via = 0; a.ctl = 't'; a.w = S.t; if (a.st === 'land') a.st = 'air'; a.ias = Math.max(a.ias, a.vapp + 5);
   if (!S.pre) S.st.ga++; say(a.cs, `Torre, ${a.cs} arremetendo, ${why}.`, a, 'w'); if (fault) pts(-40, 'Arremetida: ' + why, a);
 }
 function flyAir(a, dt) {
@@ -325,7 +333,7 @@ function flyAir(a, dt) {
   /* ILS */
   if (a.ils) {
     r = RW[a.ils.rw]; const [d, e] = rwDist(a, a.ils.rw), da = adiff(r.crs, a.h);
-    if (!a.ils.loc && d > .5 && d < 22 && Math.abs(da) < 75 && Math.abs(e) < .12 + Math.abs(Math.sin(rad(da))) * (a.v / 110) * (1 - Math.cos(rad(da)) + .35) * 1.5) { a.ils.loc = true; a.nav = { m: 'loc' }; }
+    if (!a.ils.loc && d > .5 && d < 26 && (Math.abs(da) < 30 && Math.abs(e) < .5 || Math.abs(da) < 100 && Math.abs(e) < .12 + Math.abs(Math.sin(rad(da))) * (a.v / 110) * (1 - Math.cos(rad(da)) + .35) * 1.5)) { a.ils.loc = true; a.nav = { m: 'loc' }; }
     if (a.ils.loc) {
       th = r.crs + clamp(e * 70, -35, 35); const gs = ELEV + 50 + d * 318.4;
       if (!a.ils.gs && a.alt >= gs - 60 && a.alt < gs + 250) a.ils.gs = true;
@@ -391,14 +399,21 @@ const CMD = {
   alt(a, o) { const up = o.v > a.alt; a.tAlt = o.v; a.via = 0; a.w = S.t; atc(a, 'Controle', `${up ? 'suba' : 'desça'} para ${fl(o.v)}${o.v < 8500 ? ', QNH ' + S.qnh : ''}`); },
   viastar(a) { a.via = 1; a.w = S.t; atc(a, 'Controle', `desça via chegada ${a.star}`); },
   spd(a, o) { a.tSpd = o.v; a.w = S.t; atc(a, 'Controle', o.v ? `${o.v > a.ias ? 'aumente' : 'reduza'} para ${o.v} nós` : 'velocidade a seu critério'); },
-  hdg(a, o) { const t = (o.v - MAGVAR + 360) % 360, d = o.turn || Math.sign(adiff(t, a.h)); if (a.ils) { if (a.ils.loc) a.ils = null; } a.aSpd = 0; if (a.ils && a.nav.m !== 'hdg') a.ils = null; a.nav = { m: 'hdg', h: t, turn: o.turn }; a.via = 0; a.w = S.t; if (a.alt > 0 && a.k === 'A' && a.tAlt > a.alt) a.tAlt = Math.round(a.alt / 100) * 100; atc(a, 'Controle', `curva à ${d < 0 ? 'esquerda' : 'direita'} proa ${pad(o.v, 3)}`); },
+  hdg(a, o) { const t = (o.v - MAGVAR + 360) % 360, d = o.turn || Math.sign(adiff(t, a.h)); if (a.ils && a.ils.loc) a.ils = null; a.aSpd = 0; keepNav(a); a.nav = { m: 'hdg', h: t, turn: o.turn }; a.via = 0; a.w = S.t; if (a.alt > 0 && a.k === 'A' && a.tAlt > a.alt) a.tAlt = Math.round(a.alt / 100) * 100; atc(a, 'Controle', `curva à ${d < 0 ? 'esquerda' : 'direita'} proa ${pad(o.v, 3)}`); },
   dct(a, o) {
     a.aSpd = 0; a.w = S.t; if (a.ils && a.ils.loc) a.ils = null; const L = a.k === 'A' ? STARS[S.cfg][a.gate][1].map(z => z.slice()) : SIDS[S.cfg][a.gate][1].map(f => [f, 0]), i = L.findIndex(z => z[0] === o.f);
     a.nav = i >= 0 ? { m: a.k === 'A' ? 'star' : 'sid', l: L, i } : { m: 'dct', f: o.f }; if (a.ils) clearIls(a, a.ils.rw, true); atc(a, 'Controle', `voe direto ${o.f}`);
   },
-  hold(a, o) { a.nav = { m: 'hold', f: o.f, ph: 0 }; a.ils = null; a.aSpd = 0; a.w = S.t; atc(a, 'Controle', `espere sobre ${o.f}, conforme publicado`); },
+  resume(a) { // volta à STAR/SID no próximo ponto que ainda está à frente
+    const q = a.res || { l: a.k === 'A' ? STARS[S.cfg][a.gate][1].map(z => z.slice()) : SIDS[S.cfg][a.gate][1].map(f => [f, 0]), i: 0, via: 0 }, l = q.l; let i = Math.min(q.i, l.length - 1);
+    while (i < l.length - 1) { const p = D.fix[l[i][0]], n = D.fix[l[i + 1][0]]; if ((p[0] - a.x) * (n[0] - p[0]) + (p[1] - a.y) * (n[1] - p[1]) > 0) break; i++; }
+    if (a.ils && a.ils.loc) a.ils = null; a.aSpd = 0; a.w = S.t; a.nav = { m: a.k === 'A' ? 'star' : 'sid', l, i }; if (q.via) a.via = 1; a.res = null; if (a.ils) clearIls(a, a.ils.rw, true);
+    atc(a, 'Controle', `reassuma a navegação, direto ${l[i][0]}, ${a.k === 'A' ? 'chegada ' + (a.star || '') : 'saída ' + a.sid}`);
+  },
+  noils(a) { a.ils = null; a.aSpd = 0; if (a.nav.m === 'loc') a.nav = { m: 'hdg', h: RW[a.rw].crs }; a.w = S.t; atc(a, 'Controle', 'cancele aproximação, mantenha proa e altitude'); a.tAlt = Math.max(3500, Math.round(a.alt / 100) * 100); },
+  hold(a, o) { keepNav(a); a.nav = { m: 'hold', f: o.f, ph: 0 }; a.ils = null; a.aSpd = 0; a.w = S.t; atc(a, 'Controle', `espere sobre ${o.f}, conforme publicado`); },
   ils(a, o) { if (a.alt > 10500) { say(a.cs, `${a.cs} ainda muito alto para a aproximação.`, a, 'w'); } a.w = S.t; clearIls(a, o.rw); },
-  tower(a) { if (!a.ils || !a.ils.loc) { say(a.cs, `${a.cs} ainda não estabilizado no localizador.`, a, 'w'); return; } toTower(a); pts(10, 'Transferência à Torre', a); }
+  tower(a) { const al = aligned(a); if (al && !(a.ils && a.ils.loc)) { a.rw = al; a.ils = { rw: al, loc: true, gs: false }; a.nav = { m: 'loc' }; } if (!a.ils || !a.ils.loc) { say(a.cs, `${a.cs} ainda não estabilizado no localizador.`, a, 'w'); return; } toTower(a); pts(10, 'Transferência à Torre', a); }
 };
 function cmd(id, name, o) { const a = byId(id); if (a && CMD[name]) { CMD[name](a, o); } }
 
@@ -500,7 +515,7 @@ function needs(a) { // instrução que a aeronave está aguardando
     case 'exit': return a.ctl === 'g' ? 'táxi' : a.atHold ? 'cruzar pista' : '';
     case 'taxi': return a.k === 'A' && a.atHold ? 'cruzar pista' : a.stop ? '' : a.lp && a.bt > 20 ? 'impasse' : '';
     case 'air': if (a.ctl === 't') return a.k === 'A' && !a.cl && a.nav.m !== 'ga' ? 'pouso' : ''; if (a.k === 'D') return a.tAlt <= 7000 && a.alt > 5500 ? 'subida' : '';
-      if (a.nav.m === 'hold') return 'aproximação'; if (a.ils && a.ils.loc && a.ctl === 'a') return 'ir à Torre'; if (!a.ils && a.nav.m === 'star' && !a.via && a.alt - a.tAlt < 300 && a.nav.i > 1) return 'descida';
+      if (a.nav.m === 'hold') return 'aproximação'; if (a.ctl === 'a' && (a.ils && a.ils.loc || a.nav.m === 'hdg' && aligned(a))) return 'ir à Torre'; if (!a.ils && a.nav.m === 'star' && !a.via && a.alt - a.tAlt < 300 && a.nav.i > 1) return 'descida';
       { const i = a.nav.l ? a.nav.l.length - a.nav.i : 9; if (!a.ils && a.nav.m === 'star' && i <= 2) return 'aproximação'; } return '';
   }
   return '';
@@ -519,4 +534,4 @@ function step(dt) {
     if (!S.pre && S.len && S.t - S.t0 >= S.len * 60) S.over = S.over || 'fim';
   }
 }
-if (typeof module !== 'undefined') module.exports = { newShift, step, get S() { return S; }, cmd, needs, RW, route, D, viaNames, HP, EXITS, STAND, RWN, NHD, rwDist, clock, CMD, planTaxi, at, wakeLeft, occupied, crossing, CFG, finals };
+if (typeof module !== 'undefined') module.exports = { newShift, step, get S() { return S; }, cmd, needs, RW, route, D, viaNames, HP, EXITS, STAND, RWN, NHD, rwDist, clock, CMD, planTaxi, at, wakeLeft, occupied, crossing, CFG, finals, aligned, crosses };
