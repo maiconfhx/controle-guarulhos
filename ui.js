@@ -227,7 +227,7 @@ $('zin').onclick = () => zoom(1.5); $('zout').onclick = () => zoom(1 / 1.5); $('
 $('view').onclick = inset.onclick = () => setView(view === 'solo' ? 'radar' : 'solo');
 
 /* ---------- som ---------- */
-let ac = null; const beep = (f, d = .09) => { if (!sound || !ac) return; try { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.06, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch { /* sem áudio */ } };
+let ac = null; const beep = (f, d = .09) => { if (!sound || !ac || ouve) return; try { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.06, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch { /* sem áudio */ } };
 function voice(t, k) { if (ouve || k === 'c' && performance.now() - falei < 1500) return; if (!sound || !window.speechSynthesis || speed > 2) return; try { if (speechSynthesis.pending) return; const u = new SpeechSynthesisUtterance(t.replace(/QNH/g, 'Q N H').replace(/\b(\d\d)([LR])\b/g, (_, n, l) => n.split('').join(' ') + (l === 'L' ? ' esquerda' : ' direita'))); u.lang = 'pt-BR'; u.rate = 1.15; u.pitch = k === 'c' ? 1 : .85; speechSynthesis.speak(u); } catch { /* sem voz */ } }
 $('snd').onclick = () => { sound = !sound; $('snd').setAttribute('aria-pressed', sound); try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (!sound && window.speechSynthesis) speechSynthesis.cancel(); } catch { sound = false; } beep(880); };
 function toast(t, k = '') { const p = document.createElement('p'); p.textContent = t; p.className = k; $('toast').append(p); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => p.remove(), 5200); }
@@ -252,24 +252,56 @@ function cumpre(l) { // executa só o que o painel daquele avião permite agora
   if (nao.length) { say(r.a.cs, `Impossível agora, ${r.a.cs}: ${nao.join(', ')}.`, r.a, 'w'); }
   balao(`“${r.txt}”`, `${r.a.cs}: ${[feito.join(', '), nao.length ? 'não cumpriu ' + nao.join(', ') : ''].filter(Boolean).join('; ')}`, nao.length && !feito.length); refresh(); return r;
 }
-function escuta() {
-  if (ouve || !playing) return; if (!Rec) return balao('Este navegador não reconhece voz.', 'Abra o jogo no Chrome, no Edge ou no Safari.', 1);
-  const R = rec = new Rec(); let falas = [], erro = '', parc = ''; R.lang = 'pt-BR'; R.interimResults = true; R.continuous = true; R.maxAlternatives = 5;
-  const solta = () => { if (rec !== R) return; ouve = false; rec = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar'; };
-  R.onresult = e => { falas = []; parc = ''; for (const x of e.results) { falas.push([...x].map(y => y.transcript)); parc += x[0].transcript + ' '; } balao(parc.trim() || 'Ouvindo…'); };
-  R.onerror = e => { erro = e.error; };
-  R.onend = () => { if (rec !== R) return; solta(); if (erro && erro !== 'no-speech' && erro !== 'aborted' && !falas.length) return balao(...({ 'not-allowed': ['O microfone está bloqueado.', 'Permita o microfone no cadeado ao lado do endereço. Na versão do Claude ele pode não funcionar: use o link do site.'], 'service-not-allowed': ['O reconhecimento de voz está desligado.', 'No iPhone, ative a Siri e o Ditado nos Ajustes.'], 'audio-capture': ['Nenhum microfone encontrado.', 'Conecte um microfone e tente de novo.'], network: ['Sem conexão com o serviço de voz.', 'Confira a internet e tente de novo.'] }[erro] || ['A voz falhou.', erro]), 1);
-    if (!falas.length) return erro === 'aborted' ? ($('fala').hidden = true) : balao('Não ouvi nada.', exemplo(), 1);
-    const l = [parc.trim()]; for (let i = 1; i < 5; i++) l.push(falas.map(f => f[i] || f[0]).join(' ')); if (playing) cumpre([...new Set(l)]); };
-  ouve = true; try { window.speechSynthesis && speechSynthesis.cancel(); R.start(); } catch { solta(); return; } $('mic').setAttribute('aria-pressed', true); $('mic').lastChild.textContent = 'Ouvindo'; balao('Ouvindo…', exemplo());
+/* iPhone: o modo contínuo trava, então cada frase usa um reconhecedor novo; fora do Safari pode não haver serviço de voz */
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+let conclui = null;
+function ditado(abre) { $('dita').hidden = !abre; if (abre) { $('fala').hidden = true; $('ditado').value = ''; $('ditado').focus(); } else $('ditado').blur(); }
+function semVoz(t, s) { ditado(true); balao(t, s, 1); }
+const ERROS = { 'not-allowed': ['O microfone está bloqueado.', IOS ? 'Permita em Ajustes, Apps, Safari, Microfone. Enquanto isso, use o campo acima.' : 'Permita o microfone no cadeado ao lado do endereço. Na versão do Claude ele pode não funcionar: use o link do site.'], 'service-not-allowed': ['O reconhecimento de voz não está disponível aqui.', IOS ? 'Abra o site no Safari, não pelo ícone da tela de início, e ative a Siri e o Ditado nos Ajustes. Enquanto isso, use o campo acima.' : 'Abra o jogo no Chrome ou no Edge.'], 'audio-capture': ['O microfone não respondeu.', 'Feche outros apps que usam o microfone e tente de novo.'], network: ['Sem conexão com o serviço de voz.', 'Confira a internet e tente de novo.'] };
+function junta(res) { // resultados → até 5 versões da frase inteira
+  const f = []; for (const x of res) { const l = [...x].map(y => y.transcript.trim()).filter(Boolean); if (!l.length) continue; const u = f[f.length - 1]; if (u && u[0].length > 8 && l[0].startsWith(u[0])) f.pop(); f.push(l); } // alguns celulares repetem a frase desde o começo
+  return f.length ? [0, 1, 2, 3, 4].map(i => f.map(l => l[i] || l[0]).join(' ')) : [];
 }
-const envia = () => { const R = rec; if (!R) return; try { R.stop(); } catch { /* já parou */ } setTimeout(() => { if (rec === R) { R.onend(); try { R.abort(); } catch { /* já parou */ } } }, 2500); }; // o serviço às vezes não avisa que terminou
+function escuta() {
+  if (ouve || !playing) return; if (!Rec) return semVoz('Este navegador não reconhece voz.', 'Use o campo acima ou abra o site no Safari ou no Chrome.');
+  ditado(false); let antes = [], agora = [], parou = false, vezes = 0, vigia = 0;
+  const tudo = () => !agora.length ? antes : !antes.length ? agora : agora.map((x, i) => (antes[i] || antes[0]) + ' ' + x);
+  const fecha = erro => {
+    clearTimeout(vigia); const R = rec, l = [...new Set(tudo())]; ouve = false; rec = conclui = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar';
+    try { R && R.abort(); } catch { /* já parou */ } try { ac && sound && ac.resume(); } catch { /* sem áudio */ }
+    if (!playing) return; if (l.length) return cumpre(l);
+    if (erro === 'aborted') { $('fala').hidden = true; return; } if (!erro || erro === 'no-speech') return balao('Não ouvi nada.', exemplo(), 1);
+    const m = ERROS[erro] || ['A voz falhou.', erro]; /not-allowed/.test(erro) ? semVoz(...m) : balao(...m, 1);
+  };
+  const abre = () => {
+    const R = rec = new Rec(); let erro = ''; R.lang = 'pt-BR'; R.interimResults = true; R.continuous = !IOS; R.maxAlternatives = 5;
+    R.onstart = R.onaudiostart = () => clearTimeout(vigia);
+    R.onresult = e => { if (rec !== R) return; clearTimeout(vigia); const l = junta(e.results); if (l.length) agora = l; balao((tudo()[0] || 'Ouvindo…')); };
+    R.onerror = e => { erro = e.error; if (rec === R && /not-allowed/.test(erro)) fecha(erro); };
+    R.onend = () => {
+      if (rec !== R) return; const l = tudo();
+      // terminou sozinho no meio da instrução (só o nome do voo, por exemplo): continua ouvindo
+      if (IOS && !parou && l.length && (!erro || erro === 'no-speech') && vezes < 3 && VOZ.melhor(l, sel).erro) { antes = l; agora = []; vezes++; try { abre(); return; } catch { /* sem novo toque o iPhone pode recusar */ } }
+      fecha(erro);
+    };
+    R.start();
+  };
+  conclui = () => { if (parou) return; parou = true; const R = rec; try { R.stop(); } catch { /* já parou */ } setTimeout(() => { if (conclui && rec === R) fecha(''); }, IOS ? 1200 : 2500); }; // o serviço às vezes não avisa que terminou
+  ouve = true; try { window.speechSynthesis && speechSynthesis.cancel(); ac && ac.suspend(); } catch { /* sem áudio */ }
+  try { abre(); } catch { fecha('service-not-allowed'); return; }
+  $('mic').setAttribute('aria-pressed', true); $('mic').lastChild.textContent = 'Ouvindo'; balao('Ouvindo…', exemplo());
+  // em alguns navegadores do iPhone nada acontece; o prazo dá tempo de responder aos pedidos de permissão
+  const R0 = rec; if (IOS) vigia = setTimeout(() => { if (rec !== R0) return; balao('O microfone ainda não começou.', 'Permita o uso, se for pedido, ou toque no botão de teclado.'); vigia = setTimeout(() => { if (rec === R0) fecha('service-not-allowed'); }, 15000); }, 8000);
+}
+const envia = () => { if (conclui) conclui(); };
+$('tec').onclick = () => { if (rec) { const R = rec; ouve = false; rec = conclui = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar'; try { R.abort(); } catch { /* já parou */ } } if (playing) ditado($('dita').hidden); }; $('ditax').onclick = () => ditado(false);
+$('dita').onsubmit = e => { e.preventDefault(); const t = $('ditado').value.trim(); if (!t || !playing) return; const r = cumpre([t]); if (!r.erro) ditado(false); };
 { // mouse: segurar; toque: um toque abre, outro envia
   let t0 = 0, antes = false; const mic = $('mic'); mic.addEventListener('contextmenu', e => e.preventDefault());
   mic.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; antes = ouve; t0 = performance.now(); if (!ouve) { mic.setPointerCapture(e.pointerId); escuta(); } });
   mic.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && (antes || performance.now() - t0 > 400)) envia(); });
   mic.addEventListener('click', e => { if (e.pointerType === 'mouse' || e.detail && !e.pointerType && performance.now() - t0 < 5000) return; ouve ? envia() : escuta(); });
-  addEventListener('keydown', e => { if ((e.key === 'v' || e.key === 'V') && !e.repeat && !e.ctrlKey && !e.metaKey && playing) { e.preventDefault(); escuta(); } }); addEventListener('keyup', e => { if (e.key === 'v' || e.key === 'V') envia(); });
+  addEventListener('keydown', e => { if (e.target.matches('input,select')) return; if ((e.key === 'v' || e.key === 'V') && !e.repeat && !e.ctrlKey && !e.metaKey && playing) { e.preventDefault(); escuta(); } }); addEventListener('keyup', e => { if (e.key === 'v' || e.key === 'V') envia(); });
 }
 
 /* ---------- ciclo ---------- */

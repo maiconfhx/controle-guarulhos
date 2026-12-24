@@ -28,8 +28,9 @@ header button{padding:0 11px;min-width:44px}
 #tools div{display:grid;gap:6px;justify-content:end}
 #toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:grid;gap:6px;pointer-events:none;width:min(520px,calc(100% - 140px))}
 #toast p{margin:0;background:#12333ae8;padding:7px 12px;border-radius:6px;font-size:15px}#toast .w{background:#8c2f25}#toast .g{color:#c9f2a5}
-#mode{position:absolute;left:12px;right:12px;bottom:12px;background:var(--sign);color:#14130a;padding:10px 12px;border-radius:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:2}#mode span{flex:1 1 180px;font-weight:600}#mode button{background:#14130a;color:#fff}.m #inset,.m #mic{visibility:hidden}
-#mic{position:absolute;right:12px;bottom:12px;height:56px;padding:0 18px 0 14px;border-radius:28px;display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;background:#24505a;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#mic[aria-pressed=true]{background:#c8321f;color:#fff}#mic *{pointer-events:none}
+#mode{position:absolute;left:12px;right:12px;bottom:12px;background:var(--sign);color:#14130a;padding:10px 12px;border-radius:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:2}#mode span{flex:1 1 180px;font-weight:600}#mode button{background:#14130a;color:#fff}.m #inset,.m #falar{visibility:hidden}
+#falar{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}#tec{display:none;width:52px;border-radius:26px;padding:0;place-items:center}#dita{position:absolute;left:8px;right:8px;top:8px;z-index:3;display:flex;flex-wrap:wrap;gap:8px;background:#0c252b;border:1px solid var(--line);border-radius:8px;padding:10px}#dita[hidden]{display:none}#dita label{flex:1 0 100%;font-size:15px}#dita input{flex:1 1 0;min-height:44px;font-size:16px;background:#12333a;border:1px solid var(--line);border-radius:6px;padding:0 10px}@media(pointer:coarse){#tec{display:grid}}
+#mic{height:56px;padding:0 18px 0 14px;border-radius:28px;display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;background:#24505a;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#mic[aria-pressed=true]{background:#c8321f;color:#fff}#mic *{pointer-events:none}
 #fala{position:absolute;right:12px;bottom:78px;width:min(400px,calc(100% - 24px));background:#0c252bf2;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:16px;line-height:1.3;pointer-events:none}#fala small{display:block;color:var(--dim);font-size:14px}#fala.e{border-color:var(--bad)}
 aside{background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
 nav{display:none}
@@ -70,7 +71,7 @@ nav{display:none}
  #start .go{margin:14px -16px 0;padding:10px 16px}
  #cmd,#radio,#strips{display:none;flex:1;max-height:none}aside[data-t=cmd] #cmd,aside[data-t=strips] #strips,aside[data-t=radio] #radio{display:block}
  #mode{left:6px;right:6px;bottom:6px;padding:6px 8px}#mode span{flex:1 1 100%;font-size:14px;line-height:1.2}#mode button{flex:1}
- #mic{right:8px;bottom:8px;height:52px}#fala{right:8px;bottom:68px;width:calc(100% - 16px);font-size:15px}
+ #falar{right:8px;bottom:8px}#mic{height:52px}#fala{right:8px;bottom:68px;width:calc(100% - 16px);font-size:15px}
  #inset{width:128px;height:96px;left:8px;bottom:8px}#toast{left:8px;transform:none;top:8px;width:calc(100% - 90px)}#toast p{font-size:14px;padding:5px 9px}
  .card{padding:18px 16px}#start .card{margin-top:24vh}.card h1{font-size:36px}#hist button{font-size:0}#hist button:nth-child(3n+1){font-size:11px}
 }
@@ -89,7 +90,8 @@ nav{display:none}
     <div id="toast" aria-live="polite"></div>
     <div id="tools"><button id="view">Radar</button><div><button id="zin" aria-label="Aproximar">+</button><button id="zout" aria-label="Afastar">−</button><button id="fit" aria-label="Enquadrar">⛶</button></div></div>
     <div id="fala" hidden aria-live="polite"></div>
-    <button id="mic" aria-label="Falar instrução" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Falar</span></button>
+    <form id="dita" hidden autocomplete="off"><label for="ditado">Toque no campo e fale pelo microfone do teclado, ou digite.</label><input id="ditado" lang="pt-BR" enterkeyhint="send" autocapitalize="off" spellcheck="false" placeholder="gol uno uno cinco meia, proa…"><button class="main">Enviar</button><button type="button" id="ditax" aria-label="Fechar">✕</button></form>
+    <div id="falar"><button id="tec" type="button" aria-label="Ditar pelo teclado ou digitar a instrução"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button><button id="mic" aria-label="Falar instrução" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Falar</span></button></div>
     <div id="mode" hidden><span></span><button data-m="ok">Confirmar</button><button data-m="no">Cancelar</button></div>
   </div>
   <aside data-t="strips">
@@ -118,7 +120,7 @@ nav{display:none}
     <li><b>Torre.</b> Pousos na 10R e decolagens na 10L (ou 28L e 28R). Quem pousa precisa cruzar a pista de decolagem. Autorize o pouso antes de 0,5 NM, ou o piloto arremete.</li>
     <li><b>Esteira.</b> Espere 1 minuto entre médios e 2 depois de um pesado (H). O botão mostra a contagem.</li>
     <li><b>Aproximação.</b> Mantenha 3 NM ou 1.000 pés. Use “Descer via STAR”, vetores, velocidade e a autorização do ILS. No radar, arraste a partir do avião para dar proa. “Reassumir navegação” devolve o avião à chegada ou saída. Autorize o ILS com uma proa que cruze o eixo da pista; quando ele alinhar, use “Transferir para a Torre”.</li>
-    <li><b>Voz.</b> Segure o botão “Falar” (ou a tecla V) e diga o voo e a instrução; no celular, toque para falar e toque de novo para enviar. Exemplos: “Gol 1234, curva à direita proa 030, desça para 6000 pés”, “TAM 8084, autorizado decolagem”, “Azul 2708, táxi ponto de espera golf via bravo, golf”. Sem dizer o voo, vale para o avião selecionado. O navegador pode enviar o áudio ao serviço de voz dele (Google, Apple ou Microsoft).</li>
+    <li><b>Voz.</b> Segure o botão “Falar” (ou a tecla V) e diga o voo e a instrução; no celular, toque para falar e toque de novo para enviar (no iPhone, a instrução também segue sozinha quando você para de falar). Números podem ser ditos um a um: “Gol uno uno cinco meia”. Se o microfone falhar, o botão de teclado abre um campo para ditar pelo microfone do teclado. Exemplos: “Gol 1234, curva à direita proa 030, desça para 6000 pés”, “TAM 8084, autorizado decolagem”, “Azul 2708, táxi ponto de espera golf via bravo, golf”. Sem dizer o voo, vale para o avião selecionado. O navegador pode enviar o áudio ao serviço de voz dele (Google, Apple ou Microsoft).</li>
     <li><b>Saídas no radar</b> param em 7.000 pés até você autorizar a subida.</li>
   </ul>
   <p class="src">Atalhos: espaço pausa, T troca de tela, V fala, + e − dão zoom, Esc cancela.</p>
