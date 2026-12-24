@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"
 const map = $('map'), cx = map.getContext('2d'), inset = $('inset'), ix = inset.getContext('2d'), stage = $('stage'), aside = document.querySelector('aside');
 const POS = { g: ['Solo', 'Pushback e táxi', { g: 1 }], t: ['Torre', 'Pousos, decolagens e cruzamentos', { t: 1 }], gt: ['Solo + Torre', 'As duas frequências juntas', { g: 1, t: 1 }], a: ['Aproximação', 'Radar, vetores e ILS', { a: 1 }], all: ['Todas as posições', 'Do setor de chegada ao portão', { g: 1, t: 1, a: 1 }] };
 const opt = Object.assign({ pos: 'gt', h: new Date().getHours(), cfg: '10', dens: 1, len: 60 }, load('cgru-opt') || {});
-let playing = false, paused = false, speed = 1, sel = 0, view = 'solo', mode = null, demo = true, sound = false, lastLog = 0, lastEv = 0, showProc = true;
+let ouve = false, falei = -1e9, playing = false, paused = false, speed = 1, sel = 0, view = 'solo', mode = null, demo = true, sound = false, lastLog = 0, lastEv = 0, showProc = true;
 const cam = { solo: { x: 0, y: 0, z: .1, r: 0 }, radar: { x: 0, y: 0, z: .004, r: 0 } };
 function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem armazenamento */ } }
@@ -228,12 +228,48 @@ $('view').onclick = inset.onclick = () => setView(view === 'solo' ? 'radar' : 's
 
 /* ---------- som ---------- */
 let ac = null; const beep = (f, d = .09) => { if (!sound || !ac) return; try { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.06, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch { /* sem áudio */ } };
-function voice(t, k) { if (!sound || !window.speechSynthesis || speed > 2) return; try { if (speechSynthesis.pending) return; const u = new SpeechSynthesisUtterance(t.replace(/QNH/g, 'Q N H').replace(/\b(\d\d)([LR])\b/g, (_, n, l) => n.split('').join(' ') + (l === 'L' ? ' esquerda' : ' direita'))); u.lang = 'pt-BR'; u.rate = 1.15; u.pitch = k === 'c' ? 1 : .85; speechSynthesis.speak(u); } catch { /* sem voz */ } }
+function voice(t, k) { if (ouve || k === 'c' && performance.now() - falei < 1500) return; if (!sound || !window.speechSynthesis || speed > 2) return; try { if (speechSynthesis.pending) return; const u = new SpeechSynthesisUtterance(t.replace(/QNH/g, 'Q N H').replace(/\b(\d\d)([LR])\b/g, (_, n, l) => n.split('').join(' ') + (l === 'L' ? ' esquerda' : ' direita'))); u.lang = 'pt-BR'; u.rate = 1.15; u.pitch = k === 'c' ? 1 : .85; speechSynthesis.speak(u); } catch { /* sem voz */ } }
 $('snd').onclick = () => { sound = !sound; $('snd').setAttribute('aria-pressed', sound); try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (!sound && window.speechSynthesis) speechSynthesis.cancel(); } catch { sound = false; } beep(880); };
 function toast(t, k = '') { const p = document.createElement('p'); p.textContent = t; p.className = k; $('toast').append(p); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => p.remove(), 5200); }
 function feed() {
   for (const l of S.log) if (l.t > lastLog) { if (l.k === 'w') { toast(l.x, 'w'); beep(300, .3); } else if (l.k === 'p') { const a = byId(l.id); if (a && needs(a) && S.pos[a.ctl]) beep(740); } const a = byId(l.id); if (l.f === 'ATIS' || l.k === 'c' || a && S.pos[a.ctl]) voice(l.x, l.k); }
   if (S.log.length) lastLog = Math.max(lastLog, S.log[S.log.length - 1].t); for (const e of S.ev) if (e.t > lastEv && Math.abs(e.n) >= 30 && e.n < 0) toast(`${e.why} (${e.n})`, 'w'); if (S.ev.length) lastEv = Math.max(lastEv, S.ev[S.ev.length - 1].t);
+}
+
+/* ---------- comando de voz ---------- */
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, fim = 0;
+function balao(t, s = '', e = 0) { const f = $('fala'); f.innerHTML = `${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}`; f.className = e ? 'e' : ''; f.hidden = false; clearTimeout(fim); if (!ouve) fim = setTimeout(() => { f.hidden = true; }, 6000); }
+const exemplo = () => { const a = asking()[0] || byId(sel), n = a && needs(a); if (!a) return 'Diga o voo e a instrução.'; return `Exemplo: “${a.cs}, ${{ pushback: 'autorizado pushback', 'táxi': a.k === 'D' ? `táxi ao ponto de espera ${a.hp}` : 'autorizado táxi', decolagem: 'autorizado decolagem', 'cruzar pista': 'cruze a pista', pouso: 'autorizado pouso', 'ir à Torre': 'contate a Torre', descida: 'desça via STAR', subida: 'suba para o nível 240', 'aproximação': `autorizado ILS ${a.k === 'A' ? CFG[S.cfg].arr.replace('L', ' esquerda').replace('R', ' direita') : ''}` }[n] || (a.st === 'air' ? 'proa 090' : 'mantenha posição')}”`; };
+function cumpre(l) { // executa só o que o painel daquele avião permite agora
+  falei = performance.now(); const r = VOZ.melhor(l, sel); if (r.erro) { balao(`“${r.txt}”`, r.erro + ' Nada foi enviado.', 1); beep(220, .25); return r; }
+  sel = r.a.id; const feito = [], nao = [];
+  for (const { n, o = {} } of r.cmds) {
+    const p = panel(), tem = c => p.includes(`data-c="${c}"`); let q = o, ok = tem(n);
+    if (n === 'taxi') { ok = ok || tem('_via'); q = o.hp ? { hp: o.hp } : {}; if (ok && o.letras && o.letras.length) { const hp = r.a.hp; if (o.hp) r.a.hp = o.hp; const nl = VOZ.rota(r.a, o.letras); if (nl) q.nl = nl; else { ok = false; r.a.hp = hp; } } }
+    else if (n === 'give') ok = tem('_give'); else if (n === 'ils' && r.a.ils && r.a.ils.rw === o.rw) { feito.push('ILS já autorizado'); continue; }
+    if (!ok) { nao.push(VOZ.DIZ[n]); continue; } cmd(r.a.id, n, q); taught = true; feito.push(VOZ.DIZ[n]);
+  }
+  if (nao.length) { say(r.a.cs, `Impossível agora, ${r.a.cs}: ${nao.join(', ')}.`, r.a, 'w'); }
+  balao(`“${r.txt}”`, `${r.a.cs}: ${[feito.join(', '), nao.length ? 'não cumpriu ' + nao.join(', ') : ''].filter(Boolean).join('; ')}`, nao.length && !feito.length); refresh(); return r;
+}
+function escuta() {
+  if (ouve || !playing) return; if (!Rec) return balao('Este navegador não reconhece voz.', 'Abra o jogo no Chrome, no Edge ou no Safari.', 1);
+  const R = rec = new Rec(); let falas = [], erro = '', parc = ''; R.lang = 'pt-BR'; R.interimResults = true; R.continuous = true; R.maxAlternatives = 5;
+  const solta = () => { if (rec !== R) return; ouve = false; rec = null; $('mic').setAttribute('aria-pressed', false); $('mic').lastChild.textContent = 'Falar'; };
+  R.onresult = e => { falas = []; parc = ''; for (const x of e.results) { falas.push([...x].map(y => y.transcript)); parc += x[0].transcript + ' '; } balao(parc.trim() || 'Ouvindo…'); };
+  R.onerror = e => { erro = e.error; };
+  R.onend = () => { if (rec !== R) return; solta(); if (erro && erro !== 'no-speech' && erro !== 'aborted' && !falas.length) return balao(...({ 'not-allowed': ['O microfone está bloqueado.', 'Permita o microfone no cadeado ao lado do endereço. Na versão do Claude ele pode não funcionar: use o link do site.'], 'service-not-allowed': ['O reconhecimento de voz está desligado.', 'No iPhone, ative a Siri e o Ditado nos Ajustes.'], 'audio-capture': ['Nenhum microfone encontrado.', 'Conecte um microfone e tente de novo.'], network: ['Sem conexão com o serviço de voz.', 'Confira a internet e tente de novo.'] }[erro] || ['A voz falhou.', erro]), 1);
+    if (!falas.length) return erro === 'aborted' ? ($('fala').hidden = true) : balao('Não ouvi nada.', exemplo(), 1);
+    const l = [parc.trim()]; for (let i = 1; i < 5; i++) l.push(falas.map(f => f[i] || f[0]).join(' ')); if (playing) cumpre([...new Set(l)]); };
+  ouve = true; try { window.speechSynthesis && speechSynthesis.cancel(); R.start(); } catch { solta(); return; } $('mic').setAttribute('aria-pressed', true); $('mic').lastChild.textContent = 'Ouvindo'; balao('Ouvindo…', exemplo());
+}
+const envia = () => { const R = rec; if (!R) return; try { R.stop(); } catch { /* já parou */ } setTimeout(() => { if (rec === R) { R.onend(); try { R.abort(); } catch { /* já parou */ } } }, 2500); }; // o serviço às vezes não avisa que terminou
+{ // mouse: segurar; toque: um toque abre, outro envia
+  let t0 = 0, antes = false; const mic = $('mic'); mic.addEventListener('contextmenu', e => e.preventDefault());
+  mic.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; antes = ouve; t0 = performance.now(); if (!ouve) { mic.setPointerCapture(e.pointerId); escuta(); } });
+  mic.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && (antes || performance.now() - t0 > 400)) envia(); });
+  mic.addEventListener('click', e => { if (e.pointerType === 'mouse' || e.detail && !e.pointerType && performance.now() - t0 < 5000) return; ouve ? envia() : escuta(); });
+  addEventListener('keydown', e => { if ((e.key === 'v' || e.key === 'V') && !e.repeat && !e.ctrlKey && !e.metaKey && playing) { e.preventDefault(); escuta(); } }); addEventListener('keyup', e => { if (e.key === 'v' || e.key === 'V') envia(); });
 }
 
 /* ---------- ciclo ---------- */
@@ -262,7 +298,7 @@ function begin(state) {
 const setSpeed = v => { speed = v; $('speed').textContent = v + '×'; }, setPause = p => { paused = p; $('pause').textContent = p ? '▶' : '❚❚'; $('pause').setAttribute('aria-pressed', p); };
 $('speed').onclick = () => setSpeed({ 1: 2, 2: 4, 4: 8, 8: 1 }[speed]); $('pause').onclick = () => setPause(!paused);
 function finish() {
-  playing = false; save('cgru-turno', null); const s = S.st, bad = S.over !== 'fim' && S.over !== 'sair', mv = s.dep + s.arr, viol = s.loss + s.inc, sc = bad ? 0 : viol ? (viol > 2 ? 1 : 2) : mv < 8 ? 5 : s.ga > 1 || s.delay > 600 ? 3 : 4, T = ['Turno interrompido', 'Operação insegura', 'Precisa de supervisão', 'Bom turno', 'Turno impecável', 'Turno curto'][sc], neg = S.ev.filter(e => e.n <= -30).slice(-6);
+  playing = false; if (rec) rec.abort(); save('cgru-turno', null); const s = S.st, bad = S.over !== 'fim' && S.over !== 'sair', mv = s.dep + s.arr, viol = s.loss + s.inc, sc = bad ? 0 : viol ? (viol > 2 ? 1 : 2) : mv < 8 ? 5 : s.ga > 1 || s.delay > 600 ? 3 : 4, T = ['Turno interrompido', 'Operação insegura', 'Precisa de supervisão', 'Bom turno', 'Turno impecável', 'Turno curto'][sc], neg = S.ev.filter(e => e.n <= -30).slice(-6);
   $('endc').innerHTML = `<h1>${T}</h1><p>${bad ? esc(S.over) + ' ' : ''}${S.score} pontos em ${Math.round((S.t - S.t0) / 60)} minutos simulados.</p><dl>${[['Decolagens', s.dep], ['Pousos', s.arr], ['No portão', s.park], ['Arremetidas', s.ga], ['Perdas de separação', s.loss], ['Incursões em pista', s.inc]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${neg.length ? '<h2>O que custou pontos</h2>' + neg.map(e => `<p class="src" style="margin:0 0 4px">${clock(e.t)} ${esc(e.why)} (${e.n})</p>`).join('') : mv ? '<p>Nenhuma ocorrência de segurança.</p>' : ''}<div class="go"><button class="main" id="again">Novo turno</button></div>`;
   $('end').hidden = false; $('again').onclick = home;
 }
